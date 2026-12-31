@@ -8,8 +8,12 @@ import type {
 const api = new ApiClient();
 
 export const calculatorApi = {
-  calculatePrice: (request: PriceCalculationRequest, options: RequestOptions = {}) =>
-    api.post<PriceResult>("/v0/calculator/price", request, options),
-  calculateYield: (request: YieldCalculationRequest, options: RequestOptions = {}) =>
-    api.post<number>("/v0/calculator/yield", request, options),
+  calculatePrice: (
+    request: PriceCalculationRequest,
+    options: RequestOptions = {},
+  ) => api.post<PriceResult>("/v0/calculator/price", request, options),
+  calculateYield: (
+    request: YieldCalculationRequest,
+    options: RequestOptions = {},
+  ) => api.post<number>("/v0/calculator/yield", request, options),
 };

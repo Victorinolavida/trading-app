@@ -46,7 +46,15 @@ export function useNotificationStream() {
     const onNotification = (event: MessageEvent<string>) => {
       try {
         const data: unknown = JSON.parse(event.data);
-        if (typeof data === "object" && data !== null && "event_type" in data && typeof data.event_type === "string" && "id" in data && typeof data.id === "string" && data.id) {
+        if (
+          typeof data === "object" &&
+          data !== null &&
+          "event_type" in data &&
+          typeof data.event_type === "string" &&
+          "id" in data &&
+          typeof data.id === "string" &&
+          data.id
+        ) {
           toast(notificationTitles[data.event_type] ?? "Order notification", {
             id: `notification-${data.id}`,
           });

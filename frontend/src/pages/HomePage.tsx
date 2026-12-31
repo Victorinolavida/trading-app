@@ -9,8 +9,12 @@ export default function HomePage() {
       </header>
       <div className="grid gap-6 md:grid-cols-[1fr_2fr] md:gap-12">
         <div>
-          <h2 className="text-lg font-semibold text-fg-strong">Find a security</h2>
-          <p className="mt-2 text-sm leading-6 text-fg-muted">Search by name or ISIN to view the order book and create an order.</p>
+          <h2 className="text-lg font-semibold text-fg-strong">
+            Find a security
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-fg-muted">
+            Search by name or ISIN to view the order book and create an order.
+          </p>
         </div>
         <SecuritySearch />
       </div>

@@ -16,6 +16,7 @@ pnpm run dev
 ```
 
 Available scripts (from `package.json`):
+
 - `dev` — start Vite dev server (proxies `/api` to gateway)
 - `build` — produce production build
 - `preview` — preview production build locally
@@ -24,11 +25,11 @@ Available scripts (from `package.json`):
 
 Copy `frontend/.env.example` → `frontend/.env` and adjust:
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `PORT` | `8000` | Vite dev server port |
-| `GATEWAY_URL` | `http://localhost:3001` | Backend gateway base URL (for proxy) |
-| `VITE_CSRF_COOKIE_NAME` | `csrf_token` | CSRF cookie name (must match gateway config) |
+| Variable                | Default                 | Description                                  |
+| ----------------------- | ----------------------- | -------------------------------------------- |
+| `PORT`                  | `8000`                  | Vite dev server port                         |
+| `GATEWAY_URL`           | `http://localhost:3001` | Backend gateway base URL (for proxy)         |
+| `VITE_CSRF_COOKIE_NAME` | `csrf_token`            | CSRF cookie name (must match gateway config) |
 
 ## Architecture
 
@@ -74,13 +75,13 @@ src/
 
 When the backend returns errors, the user sees friendly messages:
 
-| Error Type | User Message |
-| --- | --- |
-| Network failure (no route to host) | "Can't reach the server. Check your connection." |
-| Backend 500 error | "Internal server error. Please try again later or contact support." |
-| Other HTTP errors | The HTTP status text or "error" field from the response |
-| User goes offline | Red banner at top of app: "You are offline. Some features may not work properly." |
-| React rendering error | ErrorBoundary UI with "Unexpected Application Error!" and Retry button |
+| Error Type                         | User Message                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------- |
+| Network failure (no route to host) | "Can't reach the server. Check your connection."                                  |
+| Backend 500 error                  | "Internal server error. Please try again later or contact support."               |
+| Other HTTP errors                  | The HTTP status text or "error" field from the response                           |
+| User goes offline                  | Red banner at top of app: "You are offline. Some features may not work properly." |
+| React rendering error              | ErrorBoundary UI with "Unexpected Application Error!" and Retry button            |
 
 Each page uses `getErrorMessage()` to convert `ApiError` into readable text, and routes with data-fetching have `ErrorBoundary` mounted via `errorElement` to catch unexpected rendering errors.
 
