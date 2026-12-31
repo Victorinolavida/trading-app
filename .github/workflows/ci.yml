@@ -66,8 +66,10 @@ jobs:
         image: rabbitmq:3-management
         ports:
           - 5672:5672
+        # Run the check as rabbitmq: as root it can create the Erlang cookie
+        # first, which RabbitMQ then cannot read, so the broker crashes.
         options: >-
-          --health-cmd "rabbitmq-diagnostics -q check_port_connectivity"
+          --health-cmd "gosu rabbitmq rabbitmq-diagnostics -q check_port_connectivity"
           --health-interval 5s
           --health-timeout 10s
           --health-retries 20
