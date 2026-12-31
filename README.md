@@ -85,6 +85,40 @@ just clean orders    # drop the database and reapply migrations
 
 The same commands are available through each service's justfile, for example `just backend orders up`. `just backend schema users` regenerates a schema file, and `just backend gen-proto` generates Go protobuf code from `backend/proto`.
 
+## Testing
+
+| Area | What the tests cover |
+| --- | --- |
+| Gateway | Login and password reset endpoints, sessions, cookies, CSRF, rate limiting, error responses, order-book and notification streams, and server shutdown |
+| Users | Registration, login, password reset, password hashing, input validation, and email delivery |
+| Orders | Order rules, matching engine (full, partial, and market matches), price and yield completion, and event publishing |
+| Calculator | Coupon schedules, pricing, UDI conversion, and the gRPC API |
+| Notifications | Listing and marking as read, access per user, message retries, and example config |
+| Shared packages (`pkg`) | JWTs and gRPC request metadata |
+| Frontend | CSRF cookies, error messages, and API retries |
+
+The securities service and the frontend pages and components have no tests yet.
+
+Run the tests from the repository root:
+
+```sh
+just backend test all                 # every backend service
+just backend test orders              # one service
+(cd backend && go test ./pkg/...)     # shared packages, not included in `all`
+just frontend test                    # frontend (run `just install` first)
+```
+
+The integration tests are skipped by default. To include them, start PostgreSQL and RabbitMQ, then set these variables:
+
+```sh
+docker compose up -d --wait postgres rabbitmq
+NOTIFICATION_INTEGRATION=1 \
+TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
+  just backend test all
+```
+
+They create temporary schemas and queues and remove them afterwards.
+
 ## Authentication
 
 The gateway accepts bearer tokens and browser session cookies. Cookie-authenticated state-changing requests require the signed CSRF cookie value in the `X-CSRF-Token` header. Login and registration issue the session and CSRF cookies; logout clears them. Configure cookie and token settings in the gateway and users service configs. The frontend's `VITE_CSRF_COOKIE_NAME` must match the gateway's `cookie.csrfname`.
