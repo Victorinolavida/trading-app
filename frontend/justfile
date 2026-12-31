@@ -43,9 +43,17 @@ preview:
 format:
     pnpm format
 
+# Check formatting without changing files, as CI does.
+format-check:
+    pnpm format:check
+
 # Lint the source code with ESLint.
 lint:
     pnpm lint
+
+# Run the unit tests with Vitest.
+test:
+    pnpm test
 
 # =============================================================================
 # Cleanup

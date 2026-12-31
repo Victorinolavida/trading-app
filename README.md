@@ -66,9 +66,14 @@ Each backend service provides `run`, `build`, `test`, `fmt`, `vet`, and `tidy` r
 just backend test all
 just backend build orders         # builds both the orders service and worker
 just backend orders build-worker  # builds only the worker
+just backend fmt                 # format all Go code
+just frontend format             # format the frontend with Prettier
 just frontend lint
+just frontend test
 just frontend build
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. It checks formatting, vets and tests every Go module (including the PostgreSQL and RabbitMQ integration tests), and lints, tests, and builds the frontend. CI reports unformatted files but does not rewrite them.
 
 Users, securities, and orders own database migrations. Use a service name or `all`:
 
