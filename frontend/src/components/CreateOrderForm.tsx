@@ -243,7 +243,9 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
                       type="radio"
                       value={field}
                       className="peer sr-only"
-                      {...register("calculationField", { onChange: clearCalculation })}
+                      {...register("calculationField", {
+                        onChange: clearCalculation,
+                      })}
                     />
                     <span className="block min-w-24 px-4 py-1.5 text-center text-sm font-medium text-fg-muted transition-colors peer-checked:text-fg-strong peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
                       {calculationLabels[field]}
@@ -311,7 +313,10 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
         {orderType == "limit" && (
           <>
             <div className="col-span-2">
-              <label className="group inline-flex cursor-pointer items-center gap-3 text-sm text-fg-soft" htmlFor="expirationEnabled">
+              <label
+                className="group inline-flex cursor-pointer items-center gap-3 text-sm text-fg-soft"
+                htmlFor="expirationEnabled"
+              >
                 <span className="relative flex items-center">
                   <input
                     id="expirationEnabled"
@@ -321,13 +326,21 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
                       const checked = e.target.checked;
                       setDefaultExpiration(checked);
                       if (checked) {
-                        setValue("expirationValue", 24, { shouldValidate: true });
-                        setValue("expirationUnit", "hour", { shouldValidate: true });
+                        setValue("expirationValue", 24, {
+                          shouldValidate: true,
+                        });
+                        setValue("expirationUnit", "hour", {
+                          shouldValidate: true,
+                        });
                       }
                     }}
                     checked={defaultExpiration}
                   />
-                  <Check aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute left-0.5 h-4 w-4 text-surface opacity-0 peer-checked:opacity-100" />
+                  <Check
+                    aria-hidden="true"
+                    strokeWidth={3}
+                    className="pointer-events-none absolute left-0.5 h-4 w-4 text-surface opacity-0 peer-checked:opacity-100"
+                  />
                 </span>
                 Use 24-hour expiration
               </label>

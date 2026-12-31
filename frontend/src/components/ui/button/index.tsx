@@ -6,8 +6,7 @@ const variants = {
     "border border-border-strong text-fg-soft enabled:hover:bg-surface-hover",
   primary:
     "border border-accent-strong bg-accent-strong text-surface enabled:hover:border-accent enabled:hover:bg-accent-strong/80",
-  dark:
-    "border border-accent bg-accent text-surface enabled:hover:bg-accent-subtle",
+  dark: "border border-accent bg-accent text-surface enabled:hover:bg-accent-subtle",
   danger:
     "border border-danger-border/70 bg-danger-surface/40 text-danger-soft enabled:hover:border-danger-strong enabled:hover:bg-danger-surface/60",
   ghost:

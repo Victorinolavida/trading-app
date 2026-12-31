@@ -126,8 +126,11 @@ export default function OrderDetailsPage() {
           </DetailItem>
           <DetailItem label="Security">
             <Link to={`/securities/${order.security_id}`} className="ui-link">
-              {securityQuery.data?.name || securityQuery.data?.isin ||
-                (securityQuery.isFetching ? "Loading security…" : "View security")}
+              {securityQuery.data?.name ||
+                securityQuery.data?.isin ||
+                (securityQuery.isFetching
+                  ? "Loading security…"
+                  : "View security")}
             </Link>
           </DetailItem>
           <DetailItem label="Status">

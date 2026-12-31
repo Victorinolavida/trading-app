@@ -3,11 +3,7 @@ import { calculatorApi } from "./api";
 
 export const calculatorKeys = {
   all: ["calculator"] as const,
-  price: (
-    securityId: string,
-    settlementDate: string,
-    yieldValue: string,
-  ) =>
+  price: (securityId: string, settlementDate: string, yieldValue: string) =>
     [
       ...calculatorKeys.all,
       "price",
@@ -15,11 +11,7 @@ export const calculatorKeys = {
       settlementDate,
       yieldValue,
     ] as const,
-  yield: (
-    securityId: string,
-    settlementDate: string,
-    cleanPrice: string,
-  ) =>
+  yield: (securityId: string, settlementDate: string, cleanPrice: string) =>
     [
       ...calculatorKeys.all,
       "yield",
@@ -34,7 +26,7 @@ export const calculatorQueries = {
     securityId: string;
     settlementDate: string;
     yield: string;
-    enabled: boolean
+    enabled: boolean;
   }) =>
     queryOptions({
       queryKey: calculatorKeys.price(
@@ -52,8 +44,9 @@ export const calculatorQueries = {
           { signal },
         ),
       enabled:
-      params.enabled &&
-        params.securityId.trim().length > 0 && params.yield != null &&
+        params.enabled &&
+        params.securityId.trim().length > 0 &&
+        params.yield != null &&
         params.yield.trim().length > 0,
       staleTime: 5 * 60 * 1000,
     }),
@@ -61,7 +54,7 @@ export const calculatorQueries = {
     securityId: string;
     settlementDate: string;
     cleanPrice: string;
-    enabled: boolean
+    enabled: boolean;
   }) =>
     queryOptions({
       queryKey: calculatorKeys.yield(
@@ -80,7 +73,8 @@ export const calculatorQueries = {
         ),
       enabled:
         params.enabled &&
-        params.securityId.trim().length > 0 && params.cleanPrice != null &&
+        params.securityId.trim().length > 0 &&
+        params.cleanPrice != null &&
         params.cleanPrice.trim().length > 0,
       staleTime: 5 * 60 * 1000,
     }),

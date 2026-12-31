@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	securitypb "github.com/victorinolavida/proto/security"
+	"github.com/victorinolavida/securities/internal/application/ports"
 	getenablesecurities "github.com/victorinolavida/securities/internal/application/usecases/get_enable_securities"
 	getsecurities "github.com/victorinolavida/securities/internal/application/usecases/get_securities"
 	getsecuritybyparams "github.com/victorinolavida/securities/internal/application/usecases/get_security_by_params"
-	"github.com/victorinolavida/securities/internal/application/ports"
 	"github.com/victorinolavida/securities/internal/domain"
-	securitypb "github.com/victorinolavida/proto/security"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -191,7 +191,6 @@ func (h *SecurityGRPCHandler) GetEnableSecurities(ctx context.Context, _ *securi
 
 	return &securitypb.ListSecuritiesResponse{Securities: securities}, nil
 }
-
 
 func parseFloat(s string) float64 {
 	if s == "" {

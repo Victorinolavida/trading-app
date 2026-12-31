@@ -5,9 +5,9 @@ import (
 
 	"github.com/victorinolavida/gateway/internal/application/dtos"
 	"github.com/victorinolavida/gateway/internal/application/ports"
-	securitypb "github.com/victorinolavida/proto/security"
 	pkgconfig "github.com/victorinolavida/pkg/config"
 	grpcclient "github.com/victorinolavida/pkg/grpc_client"
+	securitypb "github.com/victorinolavida/proto/security"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"time"
 )
@@ -242,4 +242,3 @@ func (serv *SecurityService) GetEnableSecurities(ctx context.Context) (dtos.List
 	}
 	return resp, nil
 }
-

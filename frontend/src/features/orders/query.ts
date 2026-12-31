@@ -6,8 +6,7 @@ export const orderKeys = {
   events: (securityID: string) =>
     [...orderKeys.all, "order-book", securityID] as const,
   list: () => [...orderKeys.all, "list"] as const,
-  detail: (orderID: string) =>
-    [...orderKeys.all, "detail", orderID] as const,
+  detail: (orderID: string) => [...orderKeys.all, "detail", orderID] as const,
 };
 
 export const OrderQueries = {

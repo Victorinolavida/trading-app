@@ -5,12 +5,12 @@ export const useCalculatePrice = (params: {
   securityId: string;
   settlementDate: string;
   yield: string;
-  enabled: boolean
+  enabled: boolean;
 }) => useQuery(calculatorQueries.price(params));
 
 export const useCalculateYield = (params: {
   securityId: string;
   settlementDate: string;
   cleanPrice: string;
-  enabled: boolean
+  enabled: boolean;
 }) => useQuery(calculatorQueries.yield(params));
