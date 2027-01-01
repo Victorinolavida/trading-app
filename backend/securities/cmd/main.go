@@ -17,6 +17,7 @@ import (
 	getenablesecurities "github.com/victorinolavida/securities/internal/application/usecases/get_enable_securities"
 	getsecurities "github.com/victorinolavida/securities/internal/application/usecases/get_securities"
 	getsecuritybyparams "github.com/victorinolavida/securities/internal/application/usecases/get_security_by_params"
+	getudiquote "github.com/victorinolavida/securities/internal/application/usecases/get_udi_quote"
 	"google.golang.org/grpc/reflection"
 )
 
@@ -38,9 +39,10 @@ func main() {
 	getEnable := getenablesecurities.New(repo)
 	getByParams := getsecurities.New(repo)
 	getByParam := getsecuritybyparams.New(repo)
+	getUDIQuote := getudiquote.New(postgres.NewUDIQuoteRepo(pool))
 
 	grpcServer := grpcserver.NewGRPCServer(cfg.GRPC)
-	handler := grpcAdapter.NewSecurityGRPCHandler(getEnable, getByParams, getByParam)
+	handler := grpcAdapter.NewSecurityGRPCHandler(getEnable, getByParams, getByParam, getUDIQuote)
 	securitypb.RegisterAuthServiceServer(grpcServer.Server(), handler)
 
 	reflection.Register(grpcServer.Server())

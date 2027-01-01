@@ -427,6 +427,106 @@ func (*Empty) Descriptor() ([]byte, []int) {
 	return file_security_security_proto_rawDescGZIP(), []int{4}
 }
 
+type GetUDIQuoteRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Calendar date, formatted as YYYY-MM-DD.
+	Date          string `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetUDIQuoteRequest) Reset() {
+	*x = GetUDIQuoteRequest{}
+	mi := &file_security_security_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetUDIQuoteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetUDIQuoteRequest) ProtoMessage() {}
+
+func (x *GetUDIQuoteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_security_security_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetUDIQuoteRequest.ProtoReflect.Descriptor instead.
+func (*GetUDIQuoteRequest) Descriptor() ([]byte, []int) {
+	return file_security_security_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetUDIQuoteRequest) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+// Value of one UDI in MXN on a date.
+type UDIQuote struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Calendar date, formatted as YYYY-MM-DD.
+	Date string `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	// Decimal number, e.g. "8.123456".
+	Value         string `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UDIQuote) Reset() {
+	*x = UDIQuote{}
+	mi := &file_security_security_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UDIQuote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UDIQuote) ProtoMessage() {}
+
+func (x *UDIQuote) ProtoReflect() protoreflect.Message {
+	mi := &file_security_security_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UDIQuote.ProtoReflect.Descriptor instead.
+func (*UDIQuote) Descriptor() ([]byte, []int) {
+	return file_security_security_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UDIQuote) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *UDIQuote) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
 var File_security_security_proto protoreflect.FileDescriptor
 
 const file_security_security_proto_rawDesc = "" +
@@ -472,11 +572,17 @@ const file_security_security_proto_rawDesc = "" +
 	"\n" +
 	"securities\x18\x01 \x03(\v2\x12.security.SecurityR\n" +
 	"securities\"\a\n" +
-	"\x05Empty2\xfd\x01\n" +
+	"\x05Empty\"(\n" +
+	"\x12GetUDIQuoteRequest\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\"4\n" +
+	"\bUDIQuote\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value2\xc0\x02\n" +
 	"\vAuthService\x12\\\n" +
 	"\x15GetSecuritiesByParams\x12\x1f.security.ListSecuritiesRequest\x1a .security.ListSecuritiesResponse\"\x00\x12D\n" +
 	"\vGetByParams\x12\x1f.security.ListSecuritiesRequest\x1a\x12.security.Security\"\x00\x12J\n" +
-	"\x13GetEnableSecurities\x12\x0f.security.Empty\x1a .security.ListSecuritiesResponse\"\x00B+Z)github.com/victorinolavida/proto/securityb\x06proto3"
+	"\x13GetEnableSecurities\x12\x0f.security.Empty\x1a .security.ListSecuritiesResponse\"\x00\x12A\n" +
+	"\vGetUDIQuote\x12\x1c.security.GetUDIQuoteRequest\x1a\x12.security.UDIQuote\"\x00B+Z)github.com/victorinolavida/proto/securityb\x06proto3"
 
 var (
 	file_security_security_proto_rawDescOnce sync.Once
@@ -490,32 +596,36 @@ func file_security_security_proto_rawDescGZIP() []byte {
 	return file_security_security_proto_rawDescData
 }
 
-var file_security_security_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_security_security_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_security_security_proto_goTypes = []any{
 	(*Security)(nil),               // 0: security.Security
 	(*ListSecuritiesRequest)(nil),  // 1: security.ListSecuritiesRequest
 	(*ListSecuritiesResponse)(nil), // 2: security.ListSecuritiesResponse
 	(*GetSecurityResponse)(nil),    // 3: security.GetSecurityResponse
 	(*Empty)(nil),                  // 4: security.Empty
-	(*timestamppb.Timestamp)(nil),  // 5: google.protobuf.Timestamp
+	(*GetUDIQuoteRequest)(nil),     // 5: security.GetUDIQuoteRequest
+	(*UDIQuote)(nil),               // 6: security.UDIQuote
+	(*timestamppb.Timestamp)(nil),  // 7: google.protobuf.Timestamp
 }
 var file_security_security_proto_depIdxs = []int32{
-	5,  // 0: security.Security.issue_date:type_name -> google.protobuf.Timestamp
-	5,  // 1: security.Security.maturity_date:type_name -> google.protobuf.Timestamp
-	5,  // 2: security.ListSecuritiesRequest.issue_before:type_name -> google.protobuf.Timestamp
-	5,  // 3: security.ListSecuritiesRequest.issue_after:type_name -> google.protobuf.Timestamp
-	5,  // 4: security.ListSecuritiesRequest.maturity_before:type_name -> google.protobuf.Timestamp
-	5,  // 5: security.ListSecuritiesRequest.maturity_after:type_name -> google.protobuf.Timestamp
+	7,  // 0: security.Security.issue_date:type_name -> google.protobuf.Timestamp
+	7,  // 1: security.Security.maturity_date:type_name -> google.protobuf.Timestamp
+	7,  // 2: security.ListSecuritiesRequest.issue_before:type_name -> google.protobuf.Timestamp
+	7,  // 3: security.ListSecuritiesRequest.issue_after:type_name -> google.protobuf.Timestamp
+	7,  // 4: security.ListSecuritiesRequest.maturity_before:type_name -> google.protobuf.Timestamp
+	7,  // 5: security.ListSecuritiesRequest.maturity_after:type_name -> google.protobuf.Timestamp
 	0,  // 6: security.ListSecuritiesResponse.securities:type_name -> security.Security
 	0,  // 7: security.GetSecurityResponse.securities:type_name -> security.Security
 	1,  // 8: security.AuthService.GetSecuritiesByParams:input_type -> security.ListSecuritiesRequest
 	1,  // 9: security.AuthService.GetByParams:input_type -> security.ListSecuritiesRequest
 	4,  // 10: security.AuthService.GetEnableSecurities:input_type -> security.Empty
-	2,  // 11: security.AuthService.GetSecuritiesByParams:output_type -> security.ListSecuritiesResponse
-	0,  // 12: security.AuthService.GetByParams:output_type -> security.Security
-	2,  // 13: security.AuthService.GetEnableSecurities:output_type -> security.ListSecuritiesResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
+	5,  // 11: security.AuthService.GetUDIQuote:input_type -> security.GetUDIQuoteRequest
+	2,  // 12: security.AuthService.GetSecuritiesByParams:output_type -> security.ListSecuritiesResponse
+	0,  // 13: security.AuthService.GetByParams:output_type -> security.Security
+	2,  // 14: security.AuthService.GetEnableSecurities:output_type -> security.ListSecuritiesResponse
+	6,  // 15: security.AuthService.GetUDIQuote:output_type -> security.UDIQuote
+	12, // [12:16] is the sub-list for method output_type
+	8,  // [8:12] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -532,7 +642,7 @@ func file_security_security_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_security_security_proto_rawDesc), len(file_security_security_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
