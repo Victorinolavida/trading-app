@@ -71,6 +71,12 @@ func (h *OrdersHandler) Routes() http.Handler {
 }
 
 func (h *OrdersHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	claims, err := authmiddleware.GetClaims(r.Context())
+	if err != nil {
+		response.RenderError(w, http.StatusUnauthorized, err.Error())
+		return
+	}
+
 	req, err := response.ParseBodyFromRequest[dtos.CreateOrderRequest](w, r)
 	if err != nil {
 		response.RenderBadRequest(w, err.Error())
@@ -81,12 +87,8 @@ func (h *OrdersHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get trader from auth context if available
-	if claims, err := authmiddleware.GetClaims(r.Context()); err == nil {
-		if req.TraderID == "" {
-			req.TraderID = claims.UserID
-		}
-	}
+	// Always trade as the authenticated user, whatever trader_id the body has.
+	req.TraderID = claims.UserID
 
 	res, err := h.ordersService.CreateOrder(r.Context(), req)
 	if err != nil {

@@ -788,7 +788,7 @@ components:
         trader_id:
           type: string
           format: uuid
-          description: Inferred from the authenticated user when omitted
+          description: Ignored. Orders are always created for the authenticated user
           example: 9b2f1a0e-7c3d-4a51-8f2b-0d1e6c5a4b3f
         security_id:
           type: string
