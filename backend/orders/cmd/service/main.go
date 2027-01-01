@@ -109,7 +109,7 @@ func main() {
 	cancelUC := cancel_order.New(orderRepo, eventPublisher, txManager, outbox)
 	activeUc := active_orders.New(orderRepo)
 	listUc := list_orders.New(orderRepo)
-	getMarketDepthUC := get_market_depth.New(orderRepo)
+	getMarketDepthUC := get_market_depth.New(orderRepo, redisadapter.NewMarketDepthCache(redisClient))
 
 	grpcServer := grpcserver.NewGRPCServer(cfg.GRPC)
 	handler := grpcAdapter.NewOrderGRPCHandler(createUC, cancelUC, activeUc, listUc, getMarketDepthUC)

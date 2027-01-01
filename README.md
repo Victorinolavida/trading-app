@@ -11,7 +11,7 @@ A trading application with a React frontend and a Go microservices backend. Sear
 | Securities | Security reference data over gRPC | 3031 |
 | Orders | Order creation, matching, and market data over gRPC | 3033 |
 | Calculator | Bond price, yield, and cashflow calculations over gRPC | 3034 |
-| Orders worker | Expires eligible orders | — |
+| Orders worker | Expires eligible orders, publishes events, and caches order-book levels in Redis | — |
 | Frontend | React application | 8000 |
 
 The services use PostgreSQL; orders also uses Redis and RabbitMQ. The calculator reads securities over gRPC and UDI quotes from the securities database.
@@ -73,7 +73,7 @@ just frontend test
 just frontend build
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. It checks formatting, vets and tests every Go module (including the PostgreSQL and RabbitMQ integration tests), and lints, tests, and builds the frontend. CI reports unformatted files but does not rewrite them.
+GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. It checks formatting, vets and tests every Go module (including the PostgreSQL, Redis, and RabbitMQ integration tests), and lints, tests, and builds the frontend. CI reports unformatted files but does not rewrite them.
 
 Users, securities, and orders own database migrations. Use a service name or `all`:
 
@@ -108,16 +108,17 @@ just backend test orders              # one service
 just frontend test                    # frontend (run `just install` first)
 ```
 
-The integration tests are skipped by default. To include them, start PostgreSQL and RabbitMQ, then set these variables:
+The integration tests are skipped by default. To include them, start PostgreSQL, Redis, and RabbitMQ, then set these variables:
 
 ```sh
-docker compose up -d --wait postgres rabbitmq
+docker compose up -d --wait postgres redis rabbitmq
 NOTIFICATION_INTEGRATION=1 \
 TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
+TEST_REDIS_ADDR=localhost:6379 \
   just backend test all
 ```
 
-They create temporary schemas and queues and remove them afterwards.
+They create temporary schemas, keys, and queues and remove them afterwards.
 
 ## Authentication
 

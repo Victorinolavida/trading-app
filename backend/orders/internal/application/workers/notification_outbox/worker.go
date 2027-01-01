@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	amqp "github.com/rabbitmq/amqp091-go"
+	"github.com/victorinolavida/orders/internal/application/ports"
+	"github.com/victorinolavida/orders/internal/domain"
 	"github.com/victorinolavida/pkg/broker/rabbitmq"
 )
 
@@ -22,10 +24,11 @@ type Worker struct {
 	client   *rabbitmq.Client
 	exchange string
 	queue    string
+	depths   ports.MarketDepthCache
 }
 
-func New(pool *pgxpool.Pool, client *rabbitmq.Client, exchange string) *Worker {
-	return &Worker{pool: pool, client: client, exchange: exchange, queue: queueName}
+func New(pool *pgxpool.Pool, client *rabbitmq.Client, exchange string, depths ports.MarketDepthCache) *Worker {
+	return &Worker{pool: pool, client: client, exchange: exchange, queue: queueName, depths: depths}
 }
 
 // Run retries failures, including channel failures after a broker reconnect.
@@ -110,6 +113,17 @@ func (w *Worker) publishOne(ctx context.Context, ch *amqp.Channel, returns <-cha
 	body, err := marshalEvent(id, key, sequence, occurred, payload)
 	if err != nil {
 		return false, err
+	}
+	if marketDepth {
+		// Cache before publishing: a client that subscribes and then reads the
+		// cache gets every update either in the snapshot or from its queue.
+		var event domain.MarketDepthEvent
+		if err := json.Unmarshal(payload, &event); err != nil {
+			return false, fmt.Errorf("unmarshal market depth: %w", err)
+		}
+		if err := w.depths.SaveMarketDepth(ctx, &event, occurred); err != nil {
+			return false, fmt.Errorf("cache market depth: %w", err)
+		}
 	}
 	// Market depth uses transient subscriber queues, so having no subscribers is normal.
 	confirmation, err := ch.PublishWithDeferredConfirmWithContext(ctx, w.exchange, key, !marketDepth, false, amqp.Publishing{ContentType: "application/json", DeliveryMode: amqp.Persistent, MessageId: id.String(), Type: key, Timestamp: occurred, Body: body})

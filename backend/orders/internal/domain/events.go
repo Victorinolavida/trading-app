@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 
+	"github.com/shopspring/decimal"
 	"github.com/victorinolavida/pkg/broker"
 )
 
@@ -58,6 +59,48 @@ func NewMarketDepthEvent(securityID string, depth *MarketDepth) *MarketDepthEven
 		})
 	}
 	return event
+}
+
+// MarketDepth converts the event back to the depth it was created from.
+func (m *MarketDepthEvent) MarketDepth() (*MarketDepth, error) {
+	ask, err := toMarketDepthSides(m.Ask)
+	if err != nil {
+		return nil, err
+	}
+	bid, err := toMarketDepthSides(m.Bid)
+	if err != nil {
+		return nil, err
+	}
+	return &MarketDepth{Ask: ask, Bid: bid}, nil
+}
+
+func toMarketDepthSides(events []*MarketDepthSideEvent) ([]*MarketDepthSide, error) {
+	sides := make([]*MarketDepthSide, 0, len(events))
+	for _, event := range events {
+		price, err := parseDecimal(event.Price)
+		if err != nil {
+			return nil, fmt.Errorf("parse price: %w", err)
+		}
+		nominalValue, err := parseDecimal(event.AggNominalValue)
+		if err != nil {
+			return nil, fmt.Errorf("parse nominal value: %w", err)
+		}
+		direction, err := NewDirection(event.Direction)
+		if err != nil {
+			return nil, err
+		}
+		sides = append(sides, ReconstructMarketDepth(price, nominalValue, Quantity(event.AggQuantity), direction, event.OrderCounts))
+	}
+	return sides, nil
+}
+
+// parseDecimal reverses Decimal.String.
+func parseDecimal(s string) (Decimal, error) {
+	d, err := decimal.NewFromString(s)
+	if err != nil {
+		return 0, err
+	}
+	return Decimal(d.Mul(decimal.NewFromInt(int64(DecimalScale))).IntPart()), nil
 }
 
 func (m *MarketDepthEvent) EventType() string {
