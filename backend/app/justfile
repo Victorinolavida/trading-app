@@ -1,0 +1,39 @@
+# Task runner for the modular monolith: the whole backend in one process.
+
+set shell := ["zsh", "-cu"]
+
+# Run the monolith.
+run:
+    go run .
+
+# Build the monolith binary into ./bin/app.
+build:
+    go build -o bin/app .
+
+# Run the test suite, starting from a clean test cache.
+test:
+    go test -count=1 ./...
+
+# Format Go code with gofmt.
+fmt:
+    gofmt -w .
+
+# Vet Go code with the standard vet tool.
+vet:
+    go vet ./...
+
+# Tidy dependencies with the workspace disabled so go.mod/go.sum stay self-sufficient.
+tidy:
+    GOWORK=off go mod tidy
+
+# Create the database and apply every module's pending migrations.
+migrate:
+    ./db.sh up
+
+# Show applied and pending migrations.
+status:
+    ./db.sh status
+
+# Load the UDI quotes and securities. Idempotent.
+seed: migrate
+    ./db.sh seed

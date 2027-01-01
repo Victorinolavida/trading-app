@@ -10,6 +10,7 @@ set shell := ["zsh", "-cu"]
 # Modules
 # =============================================================================
 
+mod app "app"
 mod gateway "gateway"
 mod users "users"
 mod securities "securities"
@@ -21,8 +22,9 @@ mod notifications "notifications"
 # Configuration
 # =============================================================================
 
-# Every backend service. Used by the `all` target of the dispatch helpers.
-services := "gateway users securities orders calculator notifications"
+# Every backend service, plus app: the same modules as a single process. Used by
+# the `all` target of the dispatch helpers.
+services := "app gateway users securities orders calculator notifications"
 
 # Services that own database migrations. Used by the `all` target of DB recipes.
 db_services := "users securities orders notifications"

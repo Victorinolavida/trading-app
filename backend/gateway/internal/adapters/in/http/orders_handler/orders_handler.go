@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
+	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/victorinolavida/gateway/config"
 	authmiddleware "github.com/victorinolavida/gateway/internal/adapters/in/http/middleware/auth_middleware"
 	"github.com/victorinolavida/gateway/internal/adapters/in/http/module"
@@ -19,6 +20,7 @@ import (
 	"github.com/victorinolavida/gateway/internal/application/dtos"
 	"github.com/victorinolavida/gateway/internal/application/ports"
 	broker "github.com/victorinolavida/pkg/broker"
+	"github.com/victorinolavida/pkg/broker/memory"
 	brokerrabbit "github.com/victorinolavida/pkg/broker/rabbitmq"
 	"github.com/victorinolavida/pkg/jwt"
 )
@@ -36,9 +38,16 @@ type OrdersHandler struct {
 	validate      *validator.Validate
 	jwtService    ports.TokenVerifier
 	rabbitClient  *brokerrabbit.Client
+	subscribe     func(securityID string) *memory.Subscription
 }
 
 func (h *OrdersHandler) SetTokenVerifier(v ports.TokenVerifier) { h.jwtService = v }
+
+// UseInProcessUpdates streams the order book from an in-process subscription
+// instead of RabbitMQ.
+func (h *OrdersHandler) UseInProcessUpdates(subscribe func(securityID string) *memory.Subscription) {
+	h.subscribe = subscribe
+}
 
 func NewOrdersHandler(conf *config.Config, ordersService ports.OrdersService, validate *validator.Validate, rabbitClient *brokerrabbit.Client) (*OrdersHandler, error) {
 	if validate == nil {
@@ -197,12 +206,13 @@ func (h *OrdersHandler) GetActiveOrders(w http.ResponseWriter, r *http.Request) 
 // initial event before streaming the book updates received since.
 func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) {
 	securityID := chi.URLParam(r, "securityId")
-	if _, err := uuid.Parse(securityID); err != nil {
+	parsedID, err := uuid.Parse(securityID)
+	if err != nil {
 		response.RenderBadRequest(w, "invalid security_id")
 		return
 	}
 
-	if !h.rabbitClient.IsReady() {
+	if h.subscribe == nil && !h.rabbitClient.IsReady() {
 		response.RenderError(w, http.StatusServiceUnavailable, "orders events broker is not ready")
 		return
 	}
@@ -216,32 +226,41 @@ func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 
 	// Subscribe before reading the snapshot so changes in between are queued.
-	routingKey := fmt.Sprintf("%s.%s", orderBookEventType, securityID)
-	exchange := h.conf.Publisher.Exchange
-	if exchange == "" {
-		exchange = defaultOrdersExchange
-	}
+	// Only one of the two channels is used; the nil one never receives.
+	var messages <-chan []byte
+	var deliveries <-chan amqp.Delivery
+	if h.subscribe != nil {
+		subscription := h.subscribe(parsedID.String())
+		defer subscription.Close()
+		messages = subscription.Messages()
+	} else {
+		routingKey := fmt.Sprintf("%s.%s", orderBookEventType, securityID)
+		exchange := h.conf.Publisher.Exchange
+		if exchange == "" {
+			exchange = defaultOrdersExchange
+		}
 
-	ch, err := h.rabbitClient.Channel()
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events broker unavailable")
-		return
-	}
-	defer ch.Close()
+		ch, err := h.rabbitClient.Channel()
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "orders events broker unavailable")
+			return
+		}
+		defer ch.Close()
 
-	queue, err := ch.QueueDeclare("", true, true, true, false, nil)
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events queue error")
-		return
-	}
-	if err := ch.QueueBind(queue.Name, routingKey, exchange, false, nil); err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events binding error")
-		return
-	}
-	deliveries, err := ch.Consume(queue.Name, "", false, false, false, false, nil)
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events consume error")
-		return
+		queue, err := ch.QueueDeclare("", true, true, true, false, nil)
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "orders events queue error")
+			return
+		}
+		if err := ch.QueueBind(queue.Name, routingKey, exchange, false, nil); err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "orders events binding error")
+			return
+		}
+		deliveries, err = ch.Consume(queue.Name, "", false, false, false, false, nil)
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "orders events consume error")
+			return
+		}
 	}
 
 	initialDepth, err := h.ordersService.GetMarketDepth(ctx, dtos.GetMarketDepthRequest{SecurityID: securityID})
@@ -276,6 +295,21 @@ func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) 
 			return
 		case <-stream.Done(ctx):
 			return
+		case body := <-messages:
+			var event broker.Event[*OrderBookEvent]
+			if err := json.Unmarshal(body, &event); err != nil {
+				slog.Error("orders: unmarshal order book event", slog.Any("error", err))
+				continue
+			}
+			data, err := json.Marshal(toOrderBookUpdate(event))
+			if err != nil {
+				slog.Error("orders: marshal order book update", slog.Any("error", err))
+				continue
+			}
+			if _, err := fmt.Fprintf(w, "data: %s\n\n", data); err != nil {
+				return
+			}
+			flusher.Flush()
 		case d, ok := <-deliveries:
 			if !ok {
 				return

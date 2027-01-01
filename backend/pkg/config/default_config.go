@@ -10,6 +10,8 @@ type Database struct {
 	Name     string `koanf:"name"`
 	MaxConns int    `koanf:"max_conns"`
 	MinConns int    `koanf:"min_conns"`
+	// Schema sets the search_path. It is chosen in code, not in config files.
+	Schema string `koanf:"-"`
 }
 type GRPCServer struct {
 	Protocol    string `koanf:"protocol"`

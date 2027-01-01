@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/victorinolavida/pkg/apperror"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -27,6 +28,11 @@ func MapGRPCError(err error) (int, string) {
 
 	if errors.Is(err, context.DeadlineExceeded) {
 		return http.StatusGatewayTimeout, "upstream service timeout"
+	}
+
+	// Modules running in the same process return apperror values instead.
+	if appErr, ok := apperror.As(err); ok {
+		return mapAppError(appErr)
 	}
 
 	st, ok := status.FromError(err)
@@ -53,6 +59,27 @@ func MapGRPCError(err error) (int, string) {
 		return http.StatusGatewayTimeout, "upstream service timeout"
 	case codes.Canceled:
 		return http.StatusRequestTimeout, "request canceled"
+	default:
+		return http.StatusInternalServerError, "something went wrong"
+	}
+}
+
+func mapAppError(err *apperror.Error) (int, string) {
+	switch err.Kind {
+	case apperror.InvalidArgument:
+		return http.StatusBadRequest, err.Message
+	case apperror.Unauthenticated:
+		return http.StatusUnauthorized, err.Message
+	case apperror.PermissionDenied:
+		return http.StatusForbidden, err.Message
+	case apperror.NotFound:
+		return http.StatusNotFound, err.Message
+	case apperror.Conflict:
+		return http.StatusConflict, err.Message
+	case apperror.ResourceExhausted:
+		return http.StatusTooManyRequests, err.Message
+	case apperror.Unavailable:
+		return http.StatusServiceUnavailable, "upstream service unavailable"
 	default:
 		return http.StatusInternalServerError, "something went wrong"
 	}
