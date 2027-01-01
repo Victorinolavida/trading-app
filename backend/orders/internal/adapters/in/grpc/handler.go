@@ -118,7 +118,7 @@ func (h *OrderGRPCHandler) CreateOrder(ctx context.Context, req *orderpb.CreateO
 		return nil, status.Error(codes.InvalidArgument, "invalid yield")
 	}
 	if req.Quantity <= 0 {
-		return nil, status.Error(codes.InvalidArgument, "invalid quantity")
+		return nil, toGRPCError(domainerrors.ErrInvalidQuantity)
 	}
 
 	cmd := createorder.Command{

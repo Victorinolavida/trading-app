@@ -17,49 +17,46 @@ func New(repo ports.OrderRepository, crossingPolicy domain.InternalCrossingPolic
 	return &MatchingEngineService{repo, crossingPolicy}
 }
 
-func (me *MatchingEngineService) canMatch(takerOrder, makerOrder *domain.Order) (string, bool) {
+func (me *MatchingEngineService) canMatch(takerOrder, makerOrder *domain.Order) Rejection {
 	executionResult := canExecute(takerOrder, makerOrder)
 	if executionResult != MatchOK {
-		return executionResult.String(), false
+		return executionResult
 	}
 
 	action := me.cossingPolicy.Decide(takerOrder, makerOrder)
 	if action != domain.CrossingAllow {
-		return RejectInternalCrossing.String(), false
+		return RejectInternalCrossing
 	}
 
-	return "", true
+	return MatchOK
 }
 
-func (me *MatchingEngineService) ExecuteIncomingOrder(ctx context.Context, incomingOrder *domain.Order) ([]*domain.Order, []*domain.Trade, bool, error) {
+func (me *MatchingEngineService) ExecuteIncomingOrder(ctx context.Context, incomingOrder *domain.Order) ([]*domain.Order, []*domain.Trade, domain.DiscardReason, error) {
 	ordersToTrade, err := me.repo.GetOrdersToTrade(ctx, incomingOrder)
 	if err != nil {
-		return nil, nil, false, err
+		return nil, nil, domain.DiscardNone, err
 	}
 	matches := make([]*domain.Order, 0, len(ordersToTrade))
 	trades := make([]*domain.Trade, 0, len(ordersToTrade))
 
 	for _, order := range ordersToTrade {
-		rejectReason, ok := me.canMatch(incomingOrder, order)
-		if !ok {
+		rejection := me.canMatch(incomingOrder, order)
+		if rejection != MatchOK {
 			slog.Debug(
 				"order was rejected",
-				slog.String("reason", rejectReason),
+				slog.String("reason", rejection.String()),
 				slog.String("order_id", order.ID().String()),
 			)
-			internalCrossing := rejectReason == RejectInternalCrossing.String()
-			if internalCrossing {
+			if rejection == RejectInternalCrossing {
 				incomingOrder.Kill()
-			} else {
-				killUnfilledMarketOrder(incomingOrder)
+				return matches, trades, domain.DiscardInternalCrossing, nil
 			}
-			return matches, trades, internalCrossing, nil
+			return matches, trades, killUnfilledMarketOrder(incomingOrder), nil
 		}
 
 		execution, validMatch := incomingOrder.MatchWith(order)
 		if !validMatch {
-			killUnfilledMarketOrder(incomingOrder)
-			return matches, trades, false, nil
+			return matches, trades, killUnfilledMarketOrder(incomingOrder), nil
 		}
 
 		trade, err := domain.NewTrade(
@@ -70,21 +67,22 @@ func (me *MatchingEngineService) ExecuteIncomingOrder(ctx context.Context, incom
 			incomingOrder.Direction(),
 		)
 		if err != nil {
-			return nil, nil, false, err
+			return nil, nil, domain.DiscardNone, err
 		}
 
 		matches = append(matches, order)
 		trades = append(trades, trade)
 
 	}
-	killUnfilledMarketOrder(incomingOrder)
-	return matches, trades, false, nil
+	return matches, trades, killUnfilledMarketOrder(incomingOrder), nil
 }
 
 // A market order only cares about quantity: whatever is left unfilled
 // after matching has no price to rest at, so it is killed.
-func killUnfilledMarketOrder(order *domain.Order) {
+func killUnfilledMarketOrder(order *domain.Order) domain.DiscardReason {
 	if order.IsMarket() && order.Remaining() > 0 {
 		order.Kill()
+		return domain.DiscardInsufficientLiquidity
 	}
+	return domain.DiscardNone
 }

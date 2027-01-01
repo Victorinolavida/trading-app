@@ -2,11 +2,13 @@ package create_order
 
 import (
 	"context"
+	"errors"
 	"github.com/google/uuid"
 	"testing"
 	"time"
 
 	"github.com/victorinolavida/orders/internal/domain"
+	"github.com/victorinolavida/orders/internal/domainerrors"
 )
 
 type calculatorStub struct {
@@ -55,6 +57,28 @@ func TestCompleteLimitOrder(t *testing.T) {
 			}
 			if cmd.Price != tc.wantPrice || cmd.Yield != tc.wantYield || calc.calls != tc.calls || calc.field != tc.field || calc.value != tc.value {
 				t.Fatalf("got command %+v, calculator %+v", cmd, calc)
+			}
+		})
+	}
+}
+
+func TestCompleteLimitOrderNamesTheInvalidCalculatedField(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		price, yield int64
+		result       string
+		want         error
+	}{
+		{"negative yield", 98125000, 0, "-0.01", domainerrors.ErrInvalidYield},
+		{"yield too large", 98125000, 0, "99999999999", domainerrors.ErrInvalidYield},
+		{"negative price", 0, 81235, "-1", domainerrors.ErrInvalidPrice},
+		{"price too large", 0, 81235, "99999999999", domainerrors.ErrInvalidPrice},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			u := Usecase{calculator: &calculatorStub{result: tc.result}}
+			cmd := Command{SecurityID: uuid.New(), OrderType: "limit", Price: tc.price, Yield: tc.yield}
+			if err := u.completeLimitOrder(context.Background(), &cmd); !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})
 	}

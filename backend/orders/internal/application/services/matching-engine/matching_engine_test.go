@@ -24,7 +24,7 @@ func TestInternalCrossingDiscardsIncomingLimitOrder(t *testing.T) {
 	engine := New(repo, domain.SameTraderCrossingPolicy{Action: domain.CrossingCancelTaker})
 	matches, trades, discarded, err := engine.ExecuteIncomingOrder(t.Context(), taker)
 	assert.NoError(t, err)
-	assert.True(t, discarded)
+	assert.Equal(t, domain.DiscardInternalCrossing, discarded)
 	assert.Empty(t, matches)
 	assert.Empty(t, trades)
 	assert.Equal(t, domain.OrderStatusKilled, taker.Status())
@@ -135,9 +135,10 @@ func Test_SingleMatchTakerMoreQty(t *testing.T) {
 		expiration,
 	)
 
-	matches, trades, _, err := me.ExecuteIncomingOrder(t.Context(), taker)
+	matches, trades, discarded, err := me.ExecuteIncomingOrder(t.Context(), taker)
 
 	assert.NoError(t, err)
+	assert.Equal(t, domain.DiscardNone, discarded)
 
 	assert.Len(t, matches, 1)
 	assert.Len(t, trades, 1)
@@ -395,9 +396,10 @@ func Test_MarketTakerPartiallyFilledIsKilled(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Nil(t, taker.Price())
 
-	matches, trades, _, err := me.ExecuteIncomingOrder(t.Context(), taker)
+	matches, trades, discarded, err := me.ExecuteIncomingOrder(t.Context(), taker)
 
 	assert.NoError(t, err)
+	assert.Equal(t, domain.DiscardInsufficientLiquidity, discarded)
 	assert.Len(t, matches, 1)
 	assert.Len(t, trades, 1)
 
@@ -424,9 +426,10 @@ func Test_MarketTakerEmptyBookIsKilled(t *testing.T) {
 	taker, err := domain.NewOrder(uuid.New(), uuid.New(), "ask", "market", 100, 0, 0, domain.Decimal(100), domain.Decimal(1), expiration)
 	assert.NoError(t, err)
 
-	matches, trades, _, err := me.ExecuteIncomingOrder(t.Context(), taker)
+	matches, trades, discarded, err := me.ExecuteIncomingOrder(t.Context(), taker)
 
 	assert.NoError(t, err)
+	assert.Equal(t, domain.DiscardInsufficientLiquidity, discarded)
 	assert.Empty(t, matches)
 	assert.Empty(t, trades)
 	assert.Equal(t, domain.Quantity(100), taker.Remaining())

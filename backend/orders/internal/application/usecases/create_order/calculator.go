@@ -3,6 +3,7 @@ package create_order
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
@@ -33,20 +34,25 @@ func (u *Usecase) completeLimitOrder(ctx context.Context, cmd *Command) error {
 	now := time.Now().UTC()
 	settlement := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
 	field, value := "yield", domain.Decimal(cmd.Yield).String()
+	resultErr := domainerrors.ErrInvalidPrice
 	if cmd.Price != 0 {
 		field, value = "clean_price", domain.Decimal(cmd.Price).String()
+		resultErr = domainerrors.ErrInvalidYield
 	}
 	result, err := u.calculator.Calculate(ctx, cmd.SecurityID.String(), settlement, field, value)
 	if err != nil {
 		return err
 	}
 	n, err := decimal.NewFromString(result)
-	if err != nil || n.IsNegative() {
-		return domain.ErrInvalidNumericNumber
+	if err != nil {
+		return fmt.Errorf("parse calculator result %q: %w", result, err)
+	}
+	if n.IsNegative() {
+		return fmt.Errorf("%w: calculated value %s is negative", resultErr, n)
 	}
 	scaled := n.Mul(decimal.NewFromInt(domain.DecimalScale)).Round(0)
 	if scaled.GreaterThan(decimal.NewFromInt(domain.MaxDecimalValue)) {
-		return domain.ErrInvalidNumericNumber
+		return fmt.Errorf("%w: calculated value is too large", resultErr)
 	}
 	if field == "yield" {
 		cmd.Price = scaled.IntPart()

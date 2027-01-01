@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -95,10 +96,10 @@ func NewOrder(
 		return nil, domainerrors.ErrInvalidFX
 	}
 	if err := validateDecimalRange(nominalValue); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("nominal value: %w", err)
 	}
 	if err := validateDecimalRange(fx); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("fx: %w", err)
 	}
 	if price < 0 {
 		return nil, domainerrors.ErrInvalidPrice
@@ -109,11 +110,11 @@ func NewOrder(
 
 	pricePtr, err := toDecimalPtr(price)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: too large", domainerrors.ErrInvalidPrice)
 	}
 	yieldPtr, err := toDecimalPtr(yield)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: too large", domainerrors.ErrInvalidYield)
 	}
 	// A zero yield is a valid calculated value for a limit order.
 	if orderType == OrderTypeLimit && yieldPtr == nil {
@@ -223,11 +224,13 @@ func ReconstructOrder(
 	if err != nil {
 		return nil, err
 	}
+	// Bad stored values are a server fault, so they must not use the
+	// domainerrors that the handler reports as invalid client input.
 	if quantity <= 0 || quantity > MaxQty {
-		return nil, ErrInvalidNumericNumber
+		return nil, fmt.Errorf("%w: stored quantity %d must be between 1 and %d", ErrInvalidNumericNumber, quantity, MaxQty)
 	}
 	if allocationQty < 0 || allocationQty > quantity {
-		return nil, ErrInvalidNumericNumber
+		return nil, fmt.Errorf("%w: stored allocation quantity %d must be between 0 and %d", ErrInvalidNumericNumber, allocationQty, quantity)
 	}
 
 	return &Order{

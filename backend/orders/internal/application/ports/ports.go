@@ -42,7 +42,9 @@ type TradeRepository interface {
 }
 
 type MatchingEngine interface {
-	ExecuteIncomingOrder(ctx context.Context, order *domain.Order) ([]*domain.Order, []*domain.Trade, bool, error)
+	// ExecuteIncomingOrder returns the matched orders, their trades, and why the
+	// incoming order was discarded (DiscardNone when it was not).
+	ExecuteIncomingOrder(ctx context.Context, order *domain.Order) ([]*domain.Order, []*domain.Trade, domain.DiscardReason, error)
 }
 
 type NotificationOutbox interface {

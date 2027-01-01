@@ -2,11 +2,13 @@ package create_order
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"sort"
 
 	"github.com/victorinolavida/orders/internal/application/ports"
 	"github.com/victorinolavida/orders/internal/domain"
+	"github.com/victorinolavida/orders/internal/domainerrors"
 )
 
 type Usecase struct {
@@ -62,9 +64,12 @@ func (u *Usecase) Execute(ctx context.Context, cmd Command) (Result, error) {
 	}
 
 	// Nominal value comes from quantity * security.nominal_value
-	qty := domain.Quantity(cmd.Quantity)
-	if qty != 0 && sec.NominalValue > domain.Decimal(domain.MaxDecimalValue)/domain.Decimal(qty) {
-		return Result{}, domain.ErrInvalidNumericNumber
+	qty, err := domain.NewQuantity(int(cmd.Quantity))
+	if err != nil {
+		return Result{}, err
+	}
+	if sec.NominalValue > domain.Decimal(domain.MaxDecimalValue)/domain.Decimal(qty) {
+		return Result{}, fmt.Errorf("%w for this security", domainerrors.ErrQtyTooLarge)
 	}
 	nominalValue := sec.NominalValue * domain.Decimal(qty)
 
@@ -90,7 +95,7 @@ func (u *Usecase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		// Keep the creation snapshot before matching changes the order.
 		created := *order
 
-		matches, trades, internalCrossing, err := u.matchingEngine.ExecuteIncomingOrder(ctx, order)
+		matches, trades, discardReason, err := u.matchingEngine.ExecuteIncomingOrder(ctx, order)
 		if err != nil {
 			return err
 		}
@@ -128,8 +133,8 @@ func (u *Usecase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		for _, match := range matches {
 			notifications = append(notifications, notification{"order.executed", order, ""}, notification{"order.executed", match, ""})
 		}
-		if internalCrossing {
-			notifications = append(notifications, notification{"order.discarded", order, "internal_crossing"})
+		if discardReason != domain.DiscardNone {
+			notifications = append(notifications, notification{"order.discarded", order, discardReason.String()})
 		}
 		// Acquire recipient sequence locks in a consistent order across securities.
 		sort.SliceStable(notifications, func(i, j int) bool {
