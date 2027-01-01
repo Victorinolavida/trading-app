@@ -233,6 +233,7 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 			var signal struct {
 				ID        string `json:"id"`
 				EventType string `json:"event_type"`
+				Reason    string `json:"reason,omitempty"`
 			}
 			if err := json.Unmarshal(msg.Body, &signal); err != nil {
 				continue

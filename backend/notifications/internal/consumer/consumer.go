@@ -97,10 +97,7 @@ func (c *Consumer) consume(ctx context.Context) error {
 			if inserted, saveErr := c.store.Save(ctx, n); saveErr == nil {
 				if inserted {
 					// This signal is best effort; clients reconcile from the database on reconnect.
-					body, signalErr := json.Marshal(struct {
-						ID        uuid.UUID `json:"id"`
-						EventType string    `json:"event_type"`
-					}{n.ID, n.EventType})
+					body, signalErr := liveSignal(n)
 					var confirmation *amqp.DeferredConfirmation
 					if signalErr == nil {
 						confirmation, signalErr = ch.PublishWithDeferredConfirmWithContext(ctx, "notifications.live", n.UserID.String(), false, false, amqp.Publishing{ContentType: "application/json", Body: body})
@@ -156,6 +153,22 @@ func (c *Consumer) consume(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// liveSignal builds the message pushed to connected clients. The reason is
+// included so they can explain a discarded order without another request.
+func liveSignal(n postgres.Notification) ([]byte, error) {
+	var payload struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(n.Payload, &payload); err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		ID        uuid.UUID `json:"id"`
+		EventType string    `json:"event_type"`
+		Reason    string    `json:"reason,omitempty"`
+	}{n.ID, n.EventType, payload.Reason})
 }
 
 func retryCount(headers amqp.Table) int32 {

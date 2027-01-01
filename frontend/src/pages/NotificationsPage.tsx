@@ -13,7 +13,10 @@ import {
   type Notification,
 } from "../features/notifications/api";
 
-import { notificationTitles } from "../features/notifications/presentation";
+import {
+  describeReason,
+  notificationTitles,
+} from "../features/notifications/presentation";
 
 function NotificationRow({
   item,
@@ -25,6 +28,7 @@ function NotificationRow({
   marking: boolean;
 }) {
   const order = item.payload?.order;
+  const reason = describeReason(item.payload?.reason);
   const date = new Date(item.created_at);
   const time = Number.isNaN(date.getTime())
     ? item.created_at
@@ -74,9 +78,7 @@ function NotificationRow({
             Price: <span className="font-mono text-fg">{order.price}</span>
           </span>
         )}
-        {item.payload?.reason === "internal_crossing" && (
-          <span>Reason: internal crossing</span>
-        )}
+        {reason && <span>Reason: {reason}</span>}
       </div>
       <div className="ml-5 mt-3 flex flex-wrap items-center gap-4 text-sm">
         {order?.id && (
