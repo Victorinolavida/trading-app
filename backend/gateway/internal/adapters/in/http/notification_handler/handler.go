@@ -1,7 +1,6 @@
 package notificationhandler
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,28 +14,27 @@ import (
 	auth "github.com/victorinolavida/gateway/internal/adapters/in/http/middleware/auth_middleware"
 	"github.com/victorinolavida/gateway/internal/adapters/in/http/response"
 	"github.com/victorinolavida/gateway/internal/adapters/in/http/stream"
+	"github.com/victorinolavida/gateway/internal/application/dtos"
 	"github.com/victorinolavida/gateway/internal/application/ports"
 	"github.com/victorinolavida/pkg/broker/rabbitmq"
 	"github.com/victorinolavida/pkg/jwt"
-	pb "github.com/victorinolavida/proto/notification"
-	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type Handler struct {
-	conf   *config.Config
-	client pb.NotificationServiceClient
-	token  ports.TokenVerifier
-	rabbit *rabbitmq.Client
+	conf    *config.Config
+	service ports.NotificationService
+	token   ports.TokenVerifier
+	rabbit  *rabbitmq.Client
 }
 
 func (h *Handler) SetTokenVerifier(v ports.TokenVerifier) { h.token = v }
 
-func New(conf *config.Config, client pb.NotificationServiceClient, rabbit *rabbitmq.Client) (*Handler, error) {
+func New(conf *config.Config, service ports.NotificationService, rabbit *rabbitmq.Client) (*Handler, error) {
 	token, err := jwt.NewService(conf.Token)
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{conf, client, token, rabbit}, nil
+	return &Handler{conf, service, token, rabbit}, nil
 }
 func (*Handler) BasePath() string { return "/notifications" }
 func (h *Handler) Routes() http.Handler {
@@ -67,7 +65,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	req := &pb.ListRequest{UserId: user}
+	req := dtos.ListNotificationsRequest{UserID: user, Cursor: r.URL.Query().Get("cursor")}
 	if v := r.URL.Query().Get("unread"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
@@ -84,74 +82,31 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		}
 		req.Limit = int32(n)
 	}
-	if v := r.URL.Query().Get("cursor"); v != "" {
-		b, err := base64.RawURLEncoding.DecodeString(v)
-		if err != nil || len(b) > 1024 {
-			response.RenderBadRequest(w, "invalid cursor")
-			return
-		}
-		req.Cursor = &pb.Cursor{}
-		if err := protojson.Unmarshal(b, req.Cursor); err != nil {
-			response.RenderBadRequest(w, "invalid cursor")
-			return
-		}
-	}
-	result, err := h.client.List(r.Context(), req)
+	result, err := h.service.List(r.Context(), req)
 	if err != nil {
 		response.RenderGRPCError(w, r, err)
 		return
 	}
-	type item struct {
-		ID        string          `json:"id"`
-		EventType string          `json:"event_type"`
-		Payload   json.RawMessage `json:"payload"`
-		CreatedAt time.Time       `json:"created_at"`
-		ReadAt    *time.Time      `json:"read_at"`
-	}
-	items := make([]item, 0, len(result.Notifications))
-	for _, n := range result.Notifications {
-		if !json.Valid([]byte(n.PayloadJson)) || n.CreatedAt == nil || n.CreatedAt.CheckValid() != nil {
-			response.RenderServerError(w, fmt.Errorf("invalid stored notification"))
-			return
-		}
-		var read *time.Time
-		if n.ReadAt != nil {
-			t := n.ReadAt.AsTime()
-			read = &t
-		}
-		items = append(items, item{n.Id, n.EventType, json.RawMessage(n.PayloadJson), n.CreatedAt.AsTime(), read})
-	}
-	var cursor *string
-	if result.NextCursor != nil {
-		b, err := protojson.Marshal(result.NextCursor)
-		if err != nil {
-			response.RenderServerError(w, err)
-			return
-		}
-		s := base64.RawURLEncoding.EncodeToString(b)
-		cursor = &s
-	}
-	response.RenderJson(w, map[string]any{"notifications": items, "next_cursor": cursor}, http.StatusOK)
+	response.RenderJson(w, result, http.StatusOK)
 }
 func (h *Handler) count(w http.ResponseWriter, r *http.Request) {
 	user, ok := identity(w, r)
 	if !ok {
 		return
 	}
-	result, err := h.client.UnreadCount(r.Context(), &pb.UserRequest{UserId: user})
+	count, err := h.service.CountUnread(r.Context(), user)
 	if err != nil {
 		response.RenderGRPCError(w, r, err)
 		return
 	}
-	response.RenderJson(w, map[string]int64{"count": result.Count}, http.StatusOK)
+	response.RenderJson(w, map[string]int64{"count": count}, http.StatusOK)
 }
 func (h *Handler) readAll(w http.ResponseWriter, r *http.Request) {
 	user, ok := identity(w, r)
 	if !ok {
 		return
 	}
-	_, err := h.client.MarkAllRead(r.Context(), &pb.UserRequest{UserId: user})
-	if err != nil {
+	if err := h.service.MarkAllRead(r.Context(), user); err != nil {
 		response.RenderGRPCError(w, r, err)
 		return
 	}
@@ -162,8 +117,7 @@ func (h *Handler) markRead(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	_, err := h.client.MarkRead(r.Context(), &pb.MarkReadRequest{UserId: user, NotificationId: chi.URLParam(r, "id")})
-	if err != nil {
+	if err := h.service.MarkRead(r.Context(), user, chi.URLParam(r, "id")); err != nil {
 		response.RenderGRPCError(w, r, err)
 		return
 	}
@@ -233,6 +187,7 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 			var signal struct {
 				ID        string `json:"id"`
 				EventType string `json:"event_type"`
+				Reason    string `json:"reason,omitempty"`
 			}
 			if err := json.Unmarshal(msg.Body, &signal); err != nil {
 				continue

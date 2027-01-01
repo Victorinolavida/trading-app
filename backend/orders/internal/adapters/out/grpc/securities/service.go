@@ -2,14 +2,16 @@ package securities
 
 import (
 	"context"
-	"fmt"
 	"math"
 
 	"github.com/google/uuid"
 	"github.com/victorinolavida/orders/internal/application/ports"
 	"github.com/victorinolavida/orders/internal/domain"
+	"github.com/victorinolavida/orders/internal/domainerrors"
 	securitypb "github.com/victorinolavida/proto/security"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 func toDecimal(v float64) domain.Decimal {
@@ -24,13 +26,17 @@ func New(conn *grpc.ClientConn) *Service {
 	return &Service{client: securitypb.NewAuthServiceClient(conn)}
 }
 
+func toDomainError(err error) error {
+	if status.Code(err) == codes.NotFound {
+		return domainerrors.ErrSecurityNotFound
+	}
+	return err
+}
+
 func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*ports.SecurityInfo, error) {
 	res, err := s.client.GetByParams(ctx, &securitypb.ListSecuritiesRequest{Id: id.String()})
 	if err != nil {
-		return nil, err
-	}
-	if res == nil {
-		return nil, fmt.Errorf("security not found")
+		return nil, toDomainError(err)
 	}
 	secID, err := uuid.Parse(res.Id)
 	if err != nil {
@@ -54,10 +60,7 @@ func (s *Service) GetByID(ctx context.Context, id uuid.UUID) (*ports.SecurityInf
 func (s *Service) GetByISIN(ctx context.Context, isin string) (*ports.SecurityInfo, error) {
 	res, err := s.client.GetByParams(ctx, &securitypb.ListSecuritiesRequest{Isin: isin})
 	if err != nil {
-		return nil, err
-	}
-	if res == nil {
-		return nil, fmt.Errorf("security not found")
+		return nil, toDomainError(err)
 	}
 	secID, err := uuid.Parse(res.Id)
 	if err != nil {

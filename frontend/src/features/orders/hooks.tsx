@@ -11,9 +11,12 @@ export const useCreateOrder = () => {
     mutationFn: (data: CreateOrderRequest) => ordersApi.createOrder(data),
     onError: (error) => toast.error(getErrorMessage(error)),
     onSuccess: (res) => {
-      toast.success(
-        `Order created: quantity ${res.quantity}, status ${res.status}`,
-      );
+      // A discarded order is announced by its notification, with the reason.
+      if (res.status !== "killed") {
+        toast.success(
+          `Order created: quantity ${res.quantity}, status ${res.status}`,
+        );
+      }
       queryClient.invalidateQueries({
         queryKey: orderKeys.events(res.security_id),
       });

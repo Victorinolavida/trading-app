@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router";
 import { toast } from "sonner";
 import { notificationKeys, notificationsApi } from "./api";
-import { notificationTitles } from "./presentation";
+import { describeReason, notificationTitles } from "./presentation";
 
 // SSE is only a signal. Fetching after every connection recovers missed events.
 export function useNotificationStream() {
@@ -55,8 +55,12 @@ export function useNotificationStream() {
           typeof data.id === "string" &&
           data.id
         ) {
-          toast(notificationTitles[data.event_type] ?? "Order notification", {
+          const show =
+            data.event_type === "order.discarded" ? toast.warning : toast;
+          show(notificationTitles[data.event_type] ?? "Order notification", {
             id: `notification-${data.id}`,
+            description:
+              "reason" in data ? describeReason(data.reason) : undefined,
           });
         }
       } catch {

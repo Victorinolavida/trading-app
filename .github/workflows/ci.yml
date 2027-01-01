@@ -92,7 +92,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: backend/go.work
-          cache-dependency-path: backend/**/go.sum
+          # Hashing this file too gives the tests their own cache. With the same
+          # key as the lint job, whose cache is saved first, the dependencies
+          # compiled with -race would never be cached.
+          cache-dependency-path: |
+            backend/**/go.sum
+            .github/workflows/ci.yml
       - name: Test
         run: go list -m -f '{{.Dir}}/...' | xargs go test -race -count=1
 

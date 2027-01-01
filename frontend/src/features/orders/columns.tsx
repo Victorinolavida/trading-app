@@ -29,6 +29,7 @@ import { useCancelOrder } from "./hooks";
 import { allocationStatusClasses } from "./constants";
 import type { Order } from "./types";
 import { formatDuration, useNow } from "./useNow";
+import { yieldFormatter } from "./yield";
 
 export const orderTableFeatures = tableFeatures({
   rowSortingFeature,
@@ -78,11 +79,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
 const priceFormatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
-});
-
-const yieldFormatter = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 3,
 });
 
 const quantityFormatter = new Intl.NumberFormat("en-US", {

@@ -22,6 +22,7 @@ const (
 	AuthService_GetSecuritiesByParams_FullMethodName = "/security.AuthService/GetSecuritiesByParams"
 	AuthService_GetByParams_FullMethodName           = "/security.AuthService/GetByParams"
 	AuthService_GetEnableSecurities_FullMethodName   = "/security.AuthService/GetEnableSecurities"
+	AuthService_GetUDIQuote_FullMethodName           = "/security.AuthService/GetUDIQuote"
 )
 
 // AuthServiceClient is the client API for AuthService service.
@@ -31,6 +32,7 @@ type AuthServiceClient interface {
 	GetSecuritiesByParams(ctx context.Context, in *ListSecuritiesRequest, opts ...grpc.CallOption) (*ListSecuritiesResponse, error)
 	GetByParams(ctx context.Context, in *ListSecuritiesRequest, opts ...grpc.CallOption) (*Security, error)
 	GetEnableSecurities(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ListSecuritiesResponse, error)
+	GetUDIQuote(ctx context.Context, in *GetUDIQuoteRequest, opts ...grpc.CallOption) (*UDIQuote, error)
 }
 
 type authServiceClient struct {
@@ -71,6 +73,16 @@ func (c *authServiceClient) GetEnableSecurities(ctx context.Context, in *Empty, 
 	return out, nil
 }
 
+func (c *authServiceClient) GetUDIQuote(ctx context.Context, in *GetUDIQuoteRequest, opts ...grpc.CallOption) (*UDIQuote, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UDIQuote)
+	err := c.cc.Invoke(ctx, AuthService_GetUDIQuote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthServiceServer is the server API for AuthService service.
 // All implementations must embed UnimplementedAuthServiceServer
 // for forward compatibility.
@@ -78,6 +90,7 @@ type AuthServiceServer interface {
 	GetSecuritiesByParams(context.Context, *ListSecuritiesRequest) (*ListSecuritiesResponse, error)
 	GetByParams(context.Context, *ListSecuritiesRequest) (*Security, error)
 	GetEnableSecurities(context.Context, *Empty) (*ListSecuritiesResponse, error)
+	GetUDIQuote(context.Context, *GetUDIQuoteRequest) (*UDIQuote, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }
 
@@ -96,6 +109,9 @@ func (UnimplementedAuthServiceServer) GetByParams(context.Context, *ListSecuriti
 }
 func (UnimplementedAuthServiceServer) GetEnableSecurities(context.Context, *Empty) (*ListSecuritiesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetEnableSecurities not implemented")
+}
+func (UnimplementedAuthServiceServer) GetUDIQuote(context.Context, *GetUDIQuoteRequest) (*UDIQuote, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetUDIQuote not implemented")
 }
 func (UnimplementedAuthServiceServer) mustEmbedUnimplementedAuthServiceServer() {}
 func (UnimplementedAuthServiceServer) testEmbeddedByValue()                     {}
@@ -172,6 +188,24 @@ func _AuthService_GetEnableSecurities_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthService_GetUDIQuote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetUDIQuoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthServiceServer).GetUDIQuote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthService_GetUDIQuote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthServiceServer).GetUDIQuote(ctx, req.(*GetUDIQuoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthService_ServiceDesc is the grpc.ServiceDesc for AuthService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -190,6 +224,10 @@ var AuthService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetEnableSecurities",
 			Handler:    _AuthService_GetEnableSecurities_Handler,
+		},
+		{
+			MethodName: "GetUDIQuote",
+			Handler:    _AuthService_GetUDIQuote_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

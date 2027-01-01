@@ -10,7 +10,13 @@ import { queryClient } from "./lib/queryClient";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Toaster position="top-right" theme="dark" richColors />
+    <Toaster
+      position="top-right"
+      theme="dark"
+      richColors
+      expand
+      visibleToasts={5}
+    />
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>

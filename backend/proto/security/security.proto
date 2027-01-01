@@ -48,10 +48,24 @@ message GetSecurityResponse {
 
 message Empty {}
 
+message GetUDIQuoteRequest {
+  // Calendar date, formatted as YYYY-MM-DD.
+  string date = 1;
+}
+
+// Value of one UDI in MXN on a date.
+message UDIQuote {
+  // Calendar date, formatted as YYYY-MM-DD.
+  string date = 1;
+  // Decimal number, e.g. "8.123456".
+  string value = 2;
+}
+
 service AuthService {
   rpc GetSecuritiesByParams(ListSecuritiesRequest) returns (ListSecuritiesResponse) {}
   rpc GetByParams(ListSecuritiesRequest) returns (Security) {}
   rpc GetEnableSecurities(Empty) returns (ListSecuritiesResponse) {}
+  rpc GetUDIQuote(GetUDIQuoteRequest) returns (UDIQuote) {}
 }
 
 

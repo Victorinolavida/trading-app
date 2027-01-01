@@ -29,3 +29,7 @@ ORDER BY issue_date DESC;
 SELECT * FROM securities
 WHERE type = ANY($1::text[])
 ORDER BY issue_date DESC;
+
+-- name: GetUDIValue :one
+SELECT date, value::text AS value FROM udi_values
+WHERE date = $1;

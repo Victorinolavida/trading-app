@@ -36,6 +36,8 @@ func toGRPCError(err error) error {
 
 	case errors.Is(err, domainerrors.ErrInvalidTraderID),
 		errors.Is(err, domainerrors.ErrInvalidSecurityID),
+		// The order is at fault, not a missing order: same code as the calculator.
+		errors.Is(err, domainerrors.ErrSecurityNotFound),
 		errors.Is(err, domainerrors.ErrInvalidPrice),
 		errors.Is(err, domainerrors.ErrInvalidYield),
 		errors.Is(err, domainerrors.ErrInvalidQuantity),
@@ -51,8 +53,12 @@ func toGRPCError(err error) error {
 		errors.Is(err, domainerrors.ErrInvalidExpiration),
 		errors.Is(err, domainerrors.ErrMarketOrderExpiration),
 		errors.Is(err, domainerrors.ErrInvalidTakerID),
-		errors.Is(err, domainerrors.ErrInvalidMakerID):
+		errors.Is(err, domainerrors.ErrInvalidMakerID),
+		errors.Is(err, domainerrors.ErrNotComputable):
 		return status.Error(codes.InvalidArgument, err.Error())
+
+	case errors.Is(err, domainerrors.ErrCalculatorUnavailable):
+		return status.Error(codes.Unavailable, err.Error())
 
 	default:
 		return status.Error(codes.Internal, err.Error())
@@ -118,7 +124,7 @@ func (h *OrderGRPCHandler) CreateOrder(ctx context.Context, req *orderpb.CreateO
 		return nil, status.Error(codes.InvalidArgument, "invalid yield")
 	}
 	if req.Quantity <= 0 {
-		return nil, status.Error(codes.InvalidArgument, "invalid quantity")
+		return nil, toGRPCError(domainerrors.ErrInvalidQuantity)
 	}
 
 	cmd := createorder.Command{

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Card, CardTitle } from "./ui/card";
 import { useEffect, useRef, useState } from "react";
 import { useCreateOrder } from "../features/orders/hooks";
+import { percentToFraction, yieldFormatter } from "../features/orders/yield";
 import {
   useCalculatePrice,
   useCalculateYield,
@@ -118,7 +119,9 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
       direction: values.side,
       order_type: values.orderType,
       ...(values.orderType === "limit"
-        ? { [values.calculationField]: values.calculationValue }
+        ? values.calculationField === "yield"
+          ? { yield: percentToFraction(values.calculationValue) }
+          : { price: values.calculationValue }
         : {}),
       quantity: values.quantity,
       expiration,
@@ -154,7 +157,9 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
   const cleanPrice =
     canPreview && calculationField === "price" ? calculationValue : "";
   const yieldValue =
-    canPreview && calculationField === "yield" ? calculationValue : "";
+    canPreview && calculationField === "yield"
+      ? percentToFraction(calculationValue)
+      : "";
 
   const yieldQuery = useCalculateYield({
     securityId,
@@ -172,7 +177,9 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
   const previewQuery = calculationField === "price" ? yieldQuery : priceQuery;
   const previewValue = canPreview
     ? calculationField === "price"
-      ? yieldQuery.data?.toString()
+      ? yieldQuery.data !== undefined
+        ? yieldFormatter.format(yieldQuery.data)
+        : undefined
       : priceQuery.data?.clean_price
     : undefined;
   const previewError = canPreview && previewQuery.isError;
@@ -257,6 +264,7 @@ export function CreateOrderForm({ securityId }: { securityId: string }) {
             <div>
               <label className={labelClass} htmlFor="calculationValue">
                 {calculationLabels[calculationField]}
+                {calculationField === "yield" && " (%)"}
               </label>
               <input
                 id="calculationValue"

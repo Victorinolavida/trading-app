@@ -27,7 +27,7 @@ func TestSSEPrivateDelivery(t *testing.T) {
 	}
 	defer broker.Close()
 	conf := &config.Config{Token: cfg.TokenConfig{Secret: "01234567890123456789012345678901", Issuer: "test", Audience: "test", TTL: time.Hour}, Cookie: cfg.CookieConfig{Name: "session"}}
-	h, err := New(conf, &fakeClient{}, broker)
+	h, err := New(conf, &fakeService{}, broker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestSSEPrivateDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer ch.Close()
-	if err := ch.PublishWithContext(ctx, "notifications.live", user, false, false, amqp.Publishing{Body: []byte(`{"id":"notice-1","event_type":"order.executed"}`)}); err != nil {
+	if err := ch.PublishWithContext(ctx, "notifications.live", user, false, false, amqp.Publishing{Body: []byte(`{"id":"notice-1","event_type":"order.discarded","reason":"internal_crossing"}`)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, lines := range []<-chan string{a, b} {
@@ -86,7 +86,7 @@ func TestSSEPrivateDelivery(t *testing.T) {
 		}
 		select {
 		case line := <-lines:
-			if line != `data: {"id":"notice-1","event_type":"order.executed"}` {
+			if line != `data: {"id":"notice-1","event_type":"order.discarded","reason":"internal_crossing"}` {
 				t.Fatalf("unexpected data %q", line)
 			}
 		case <-time.After(2 * time.Second):

@@ -2,6 +2,8 @@ package grcp
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -12,7 +14,9 @@ import (
 	getenablesecurities "github.com/victorinolavida/securities/internal/application/usecases/get_enable_securities"
 	getsecurities "github.com/victorinolavida/securities/internal/application/usecases/get_securities"
 	getsecuritybyparams "github.com/victorinolavida/securities/internal/application/usecases/get_security_by_params"
+	getudiquote "github.com/victorinolavida/securities/internal/application/usecases/get_udi_quote"
 	"github.com/victorinolavida/securities/internal/domain"
+	"github.com/victorinolavida/securities/internal/domainerrors"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -23,17 +27,20 @@ type SecurityGRPCHandler struct {
 	getEnable   *getenablesecurities.Usecase
 	getByParams *getsecurities.Usecase
 	getByParam  *getsecuritybyparams.Usecase
+	getUDIQuote *getudiquote.Usecase
 }
 
 func NewSecurityGRPCHandler(
 	getEnable *getenablesecurities.Usecase,
 	getByParams *getsecurities.Usecase,
 	getByParam *getsecuritybyparams.Usecase,
+	getUDIQuote *getudiquote.Usecase,
 ) *SecurityGRPCHandler {
 	return &SecurityGRPCHandler{
 		getEnable:   getEnable,
 		getByParams: getByParams,
 		getByParam:  getByParam,
+		getUDIQuote: getUDIQuote,
 	}
 }
 
@@ -139,6 +146,9 @@ func (h *SecurityGRPCHandler) GetByParams(ctx context.Context, req *securitypb.L
 	}
 
 	res, err := h.getByParam.Execute(ctx, cmd)
+	if errors.Is(err, domainerrors.ErrSecurityNotFound) {
+		return nil, status.Error(codes.NotFound, err.Error())
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -190,6 +200,26 @@ func (h *SecurityGRPCHandler) GetEnableSecurities(ctx context.Context, _ *securi
 	}
 
 	return &securitypb.ListSecuritiesResponse{Securities: securities}, nil
+}
+
+func (h *SecurityGRPCHandler) GetUDIQuote(ctx context.Context, req *securitypb.GetUDIQuoteRequest) (*securitypb.UDIQuote, error) {
+	date, err := time.Parse(time.DateOnly, req.GetDate())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, domainerrors.ErrInvalidQuoteDate.Error())
+	}
+	res, err := h.getUDIQuote.Execute(ctx, date)
+	switch {
+	case err == nil:
+		return &securitypb.UDIQuote{Date: res.Date, Value: res.Value}, nil
+	case errors.Is(err, domainerrors.ErrUDIQuoteNotFound):
+		return nil, status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, domainerrors.ErrInvalidQuoteDate):
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	default:
+		// don't leak internal errors to the client
+		slog.Error("error getting UDI quote", slog.Any("error", err))
+		return nil, status.Error(codes.Internal, "internal error")
+	}
 }
 
 func parseFloat(s string) float64 {

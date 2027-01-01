@@ -206,7 +206,7 @@ paths:
               direction: bid
               order_type: limit
               price: "101.25"
-              yield: "3.5"
+              yield: "0.035"
               quantity: 100
               expiration: "24h"
       responses:
@@ -810,8 +810,8 @@ components:
         yield:
           type: string
           nullable: true
-          description: Required for limit orders; must be null for market orders
-          example: "3.5"
+          description: Required for limit orders; must be null for market orders. A fraction, so 0.035 is 3.5%
+          example: "0.035"
         quantity:
           type: integer
           format: int64
@@ -862,8 +862,8 @@ components:
         yield:
           type: string
           nullable: true
-          description: Null for market orders
-          example: "3.5"
+          description: Null for market orders. A fraction, so 0.035 is 3.5%
+          example: "0.035"
         quantity:
           type: integer
           format: int64

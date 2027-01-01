@@ -23,7 +23,7 @@ func NewTrade(makerOrderID, takerOrderID uuid.UUID, price Decimal, qty Quantity,
 		return nil, domainerrors.ErrInvalidMakerID
 	}
 	if takerOrderID == uuid.Nil {
-		return nil, domainerrors.ErrInvalidMakerID
+		return nil, domainerrors.ErrInvalidTakerID
 	}
 	if qty <= 0 {
 		return nil, domainerrors.ErrInvalidQuantity

@@ -12,4 +12,7 @@ var (
 	ErrInvalidSecurityType      = errors.New("invalid security type")
 	ErrInvalidCurrency          = errors.New("invalid currency")
 	ErrSecurityNotFound         = errors.New("security not found")
+	ErrInvalidQuoteDate         = errors.New("invalid quote date")
+	ErrInvalidUDIValue          = errors.New("UDI value must be positive")
+	ErrUDIQuoteNotFound         = errors.New("UDI quote not found")
 )
