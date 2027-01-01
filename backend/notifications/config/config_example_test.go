@@ -55,8 +55,8 @@ func TestExampleConfigUnmarshals(t *testing.T) {
 		}
 	}
 
-	if conf.Server.Port <= 0 {
-		t.Error("server.port must be positive")
+	if conf.GRPC.Port <= 0 {
+		t.Error("grpc.port must be positive")
 	}
 }
 
