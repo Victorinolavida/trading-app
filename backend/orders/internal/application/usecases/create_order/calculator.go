@@ -2,7 +2,6 @@ package create_order
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -29,7 +28,7 @@ func (u *Usecase) completeLimitOrder(ctx context.Context, cmd *Command) error {
 		return nil
 	}
 	if u.calculator == nil {
-		return errors.New("calculator unavailable")
+		return domainerrors.ErrCalculatorUnavailable
 	}
 	now := time.Now().UTC()
 	settlement := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).Format(time.RFC3339)

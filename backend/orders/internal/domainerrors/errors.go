@@ -25,6 +25,10 @@ var (
 	ErrInvalidExpiration       = errors.New("invalid expiration: must be greater than 0")
 	ErrMarketOrderExpiration   = errors.New("market orders can not have expiration")
 
+	// ErrNotComputable means the calculator rejected the input; its message says why.
+	ErrNotComputable         = errors.New("could not calculate price or yield")
+	ErrCalculatorUnavailable = errors.New("calculator unavailable")
+
 	ErrInvalidTakerID = errors.New("invalid taker id")
 	ErrInvalidMakerID = errors.New("invalid maker id")
 )

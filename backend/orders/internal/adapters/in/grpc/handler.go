@@ -51,8 +51,12 @@ func toGRPCError(err error) error {
 		errors.Is(err, domainerrors.ErrInvalidExpiration),
 		errors.Is(err, domainerrors.ErrMarketOrderExpiration),
 		errors.Is(err, domainerrors.ErrInvalidTakerID),
-		errors.Is(err, domainerrors.ErrInvalidMakerID):
+		errors.Is(err, domainerrors.ErrInvalidMakerID),
+		errors.Is(err, domainerrors.ErrNotComputable):
 		return status.Error(codes.InvalidArgument, err.Error())
+
+	case errors.Is(err, domainerrors.ErrCalculatorUnavailable):
+		return status.Error(codes.Unavailable, err.Error())
 
 	default:
 		return status.Error(codes.Internal, err.Error())
