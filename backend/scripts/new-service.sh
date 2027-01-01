@@ -9,6 +9,11 @@ fi
 name=$1
 module=${2:-}
 
+if [[ -n "$module" && "$module" != */* ]]; then
+    print -u2 "invalid module '$module' (use a full path such as github.com/victorinolavida/$name)"
+    exit 2
+fi
+
 if [[ ! "$name" =~ '^[a-z][a-z0-9_-]*$' ]]; then
     print -u2 "invalid service name '$name' (use lowercase letters, digits, '-' or '_')"
     exit 2
@@ -181,27 +186,27 @@ touch "$name/internal/adapters/out/postgres/query.sql" "$name/internal/adapters/
 cat > "$name/config/config.go" <<'EOF'
 package config
 
-type Server struct {
-	Host string `koanf:"host"`
-	Port int    `koanf:"port"`
-}
+import "github.com/victorinolavida/pkg/config"
 
 type Config struct {
-	Env    string `koanf:"env"`
-	Server Server `koanf:"server"`
+	Env  string            `koanf:"env"`
+	GRPC config.GRPCServer `koanf:"grpc"`
 }
 EOF
 
-cat > "$name/config/config.example.yaml" <<'EOF'
+cat > "$name/config/config.example.yaml" <<EOF
 # Copy this file to config.yaml and adjust the values.
 #   cp config/config.example.yaml config/config.yaml
-# Every key can be overridden with an env var (SERVER_HOST, SERVER_PORT, ...).
+# Every key can be overridden with an env var (GRPC_HOST, GRPC_PORT, ...).
 
 env: development
 
-server:
+# Pick a port that no other service uses.
+grpc:
+  protocol: tcp
   host: localhost
-  port: 8080
+  port: 3040
+  service: $name
 EOF
 cp "$name/config/config.example.yaml" "$name/config/config.yaml"
 
@@ -263,8 +268,8 @@ func TestExampleConfigUnmarshals(t *testing.T) {
 		}
 	}
 
-	if conf.Server.Port <= 0 {
-		t.Error("server.port must be positive")
+	if conf.GRPC.Port <= 0 {
+		t.Error("grpc.port must be positive")
 	}
 }
 
@@ -297,47 +302,35 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
-	"net"
-	"net/http"
 	"os/signal"
-	"strconv"
 	"syscall"
-	"time"
 
-	cfg "github.com/victorinolavida/pkg/config"
+	conf "github.com/victorinolavida/pkg/config"
+	grpcserver "github.com/victorinolavida/pkg/grpc_server"
 	"github.com/victorinolavida/pkg/logger"
+	"google.golang.org/grpc/reflection"
 
 	"$module/config"
 )
 
-const shutdownTimeout = 15 * time.Second
-
 func main() {
-	log := logger.NewLogger()
+	logs := logger.NewLogger()
 
-	conf, err := cfg.NewConfig[config.Config]()
+	cfg, err := conf.NewConfig[config.Config]()
 	if err != nil {
-		logger.Fatal("error loading config", slog.Any("error", err))
+		logger.Fatal("error loading configs", slog.Any("error", err))
 	}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("ok"))
-	})
+	// The server already answers health checks. Register the service handler here.
+	grpcServer := grpcserver.NewGRPCServer(cfg.GRPC)
+	reflection.Register(grpcServer.Server())
 
-	server := &http.Server{
-		Addr:              net.JoinHostPort(conf.Server.Host, strconv.Itoa(conf.Server.Port)),
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	listener := grpcServer.Listen()
 
 	go func() {
-		log.Info("http server listening", slog.String("addr", server.Addr))
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Fatal("http server error", slog.Any("error", err))
+		if err := grpcServer.Server().Serve(listener); err != nil {
+			logger.Fatal("grpc server error", slog.Any("error", err))
 		}
 	}()
 
@@ -345,13 +338,8 @@ func main() {
 	defer stop()
 	<-ctx.Done()
 
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
-		logger.Fatal("error shutting down http server", slog.Any("error", err))
-	}
-
-	log.Info("server shutdown successfully")
+	grpcServer.Server().GracefulStop()
+	logs.Info("$name server shutdown successfully")
 }
 EOF
 

@@ -1,4 +1,4 @@
-module module
+module github.com/victorinolavida/notifications
 
 go 1.26.5
 
