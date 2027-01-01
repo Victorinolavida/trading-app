@@ -2,10 +2,12 @@
 #   docker build -f app/Dockerfile --target app -t trading-app .
 #   docker build -f app/Dockerfile --target migrate -t trading-app-migrate .
 
-FROM golang:1.26-alpine AS build
+# Compiles on the host architecture, because emulating another one can crash Go.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+ARG TARGETOS TARGETARCH
 WORKDIR /src
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -o /out/app ./app
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -o /out/app ./app
 
 # One-off image: applies the migrations to DATABASE_URL, or runs "seed".
 FROM ghcr.io/amacneil/dbmate:2 AS migrate

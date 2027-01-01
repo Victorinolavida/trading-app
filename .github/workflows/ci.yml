@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "poc/**"]
   pull_request:
   workflow_dispatch:
 
@@ -131,3 +131,61 @@ jobs:
       - name: Type-check and build
         if: ${{ !cancelled() }}
         run: pnpm build
+
+  # Publishes the monolith to Docker Hub once every check passes:
+  #   main      trading-app:<hash>      trading-app:<hash>-migrate
+  #   poc/*     trading-app:dev-<hash>  trading-app:dev-<hash>-migrate
+  # Needs the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret, an
+  # access token with read and write permission.
+  docker:
+    name: Publish Docker images
+    needs: [backend-lint, backend-test, frontend]
+    if: >-
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/poc/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Choose the image tag
+        id: image
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ]; then
+            echo "::error::Set the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret in the repository settings"
+            exit 1
+          fi
+          tag="${GITHUB_SHA::7}"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            tag="dev-$tag"
+          fi
+          echo "name=$DOCKERHUB_USERNAME/trading-app:$tag" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # The migrations go first, so an app image never lacks its migrations.
+      - name: Publish the migration image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          file: backend/app/Dockerfile
+          target: migrate
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.image.outputs.name }}-migrate
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,mode=max,scope=migrate
+      - name: Publish the app image
+        uses: docker/build-push-action@v7
+        with:
+          context: backend
+          file: backend/app/Dockerfile
+          target: app
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.image.outputs.name }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
