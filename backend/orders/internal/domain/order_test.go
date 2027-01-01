@@ -109,6 +109,7 @@ func TestOrder_CancelKillExpire(t *testing.T) {
 
 	order.Kill()
 	require.Equal(t, domain.OrderStatusKilled, order.Status())
+	require.ErrorIs(t, order.Cancel(), domainerrors.ErrOrderNotActive)
 
 	order.Expire()
 	require.Equal(t, domain.OrderStatusExpired, order.Status())

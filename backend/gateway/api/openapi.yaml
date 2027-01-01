@@ -334,7 +334,7 @@ paths:
               example:
                 error: order not found
         "409":
-          description: The order was already cancelled or is a market order
+          description: The order is no longer active or is a market order
           content:
             application/json:
               schema:

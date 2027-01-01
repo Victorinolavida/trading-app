@@ -71,7 +71,7 @@ func main() {
 		logger.Fatal("error creating order event producer", slog.Any("error", err))
 	}
 
-	go notificationoutbox.New(pool, rabbitClient, exchange).Run(ctx)
+	go notificationoutbox.New(pool, rabbitClient, exchange, redisadapter.NewMarketDepthCache(redisClient)).Run(ctx)
 	worker := orderexpiration.NewOrderWorker(orderRepo, txManager, eventPublisher, time.Second*10, postgres.NewNotificationOutbox(memoryPort))
 	if err := worker.Start(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		logs.Error("worker stopped with error", slog.Any("error", err))

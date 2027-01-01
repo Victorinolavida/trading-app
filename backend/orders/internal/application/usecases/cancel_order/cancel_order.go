@@ -37,11 +37,16 @@ func (u *Usecase) Execute(ctx context.Context, cmd Command) (Result, error) {
 		if err != nil {
 			return err
 		}
+		if cmd.TraderID != order.TraderID() {
+			return domainerrors.ErrOrderNotFound
+		}
 		if err := u.txManger.Lock(ctx, order.SecurityID().String()); err != nil {
 			return err
 		}
-		if cmd.TraderID != order.TraderID() {
-			return domainerrors.ErrOrderNotFound
+		// Read again under the lock: the order may have traded while waiting.
+		order, err = u.orderRepo.GetByPublicID(ctx, cmd.OrderID)
+		if err != nil {
+			return err
 		}
 
 		orderResult = order

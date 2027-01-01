@@ -11,8 +11,20 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/victorinolavida/orders/internal/application/ports"
+	"github.com/victorinolavida/orders/internal/domain"
 	"github.com/victorinolavida/pkg/broker/rabbitmq"
 )
+
+type depthRecorder struct {
+	ports.MarketDepthCache
+	saved []string
+}
+
+func (r *depthRecorder) SaveMarketDepth(_ context.Context, event *domain.MarketDepthEvent, _ time.Time) error {
+	r.saved = append(r.saved, event.SecurityID)
+	return nil
+}
 
 func TestIntegrationPublishAndDeadLetter(t *testing.T) {
 	if os.Getenv("NOTIFICATION_INTEGRATION") != "1" {
@@ -71,7 +83,8 @@ func TestIntegrationPublishAndDeadLetter(t *testing.T) {
 		_, _ = cleanup.QueueDelete(queue+".dlq", false, false, false)
 		_ = cleanup.ExchangeDelete(exchange, false, false)
 	}()
-	w := New(pool, client, exchange)
+	depths := &depthRecorder{}
+	w := New(pool, client, exchange, depths)
 	w.queue = queue
 	id, user := uuid.New(), uuid.New()
 	key := fmt.Sprintf("notifications.private.%s.order.created", user)
@@ -134,6 +147,9 @@ func TestIntegrationPublishAndDeadLetter(t *testing.T) {
 	}
 	if err := w.drain(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if len(depths.saved) != 1 || depths.saved[0] != "test" {
+		t.Fatalf("unexpected cached depths: %v", depths.saved)
 	}
 	market, ok, err := cleanup.Get(queue+".market", true)
 	if err != nil || !ok {

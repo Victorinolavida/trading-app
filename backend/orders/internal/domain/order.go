@@ -182,6 +182,9 @@ func (o *Order) Cancel() error {
 	if o.status == OrderStatusCancelled {
 		return domainerrors.ErrOrderAlreadyCanceled
 	}
+	if o.status != OrderStatusActive {
+		return domainerrors.ErrOrderNotActive
+	}
 	o.status = OrderStatusCancelled
 	o.touch()
 	return nil

@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/victorinolavida/orders/internal/domain"
@@ -55,4 +56,12 @@ type EventPublisher interface {
 
 type MemoryPort interface {
 	Incr(context.Context, string) (int64, error)
+}
+
+// MarketDepthCache holds the latest published price levels of each security.
+type MarketDepthCache interface {
+	// SaveMarketDepth ignores an event older than the saved one.
+	SaveMarketDepth(ctx context.Context, event *domain.MarketDepthEvent, occurredAt time.Time) error
+	// GetMarketDepth returns nil when nothing is saved for the security.
+	GetMarketDepth(ctx context.Context, securityID uuid.UUID) (*domain.MarketDepth, error)
 }
