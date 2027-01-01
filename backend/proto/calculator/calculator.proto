@@ -1,9 +1,57 @@
 syntax = "proto3";
 package calculator;
+
 option go_package = "github.com/victorinolavida/proto/calculator";
-import "google/protobuf/struct.proto";
+
+// Amounts and rates are decimal numbers sent as strings, e.g. "101.25". Yields
+// and rates are fractions: "0.085" is 8.5%.
+//
+// Settlement dates are RFC 3339 strings instead of timestamps because only the
+// calendar date as written counts. A timestamp is converted to UTC, which can
+// move it to another day.
+
+message PriceRequest {
+  string security_id = 1;
+  string settlement_date = 2;
+  string yield = 3;
+}
+
+message PriceResponse {
+  string clean_price = 1;
+  string accrued_interest = 2;
+  string dirty_price = 3;
+  // Clean price in MXN. Differs from clean_price for UDI bonds.
+  string mxn_value = 4;
+}
+
+message YieldRequest {
+  string security_id = 1;
+  string settlement_date = 2;
+  string clean_price = 3;
+}
+
+message YieldResponse {
+  string yield = 1;
+}
+
+message CashflowsRequest {
+  string security_id = 1;
+  // Defaults to today.
+  string settlement_date = 2;
+}
+
+message CashFlow {
+  // RFC 3339.
+  string date = 1;
+  string amount = 2;
+}
+
+message CashflowsResponse {
+  repeated CashFlow cashflows = 1;
+}
+
 service CalculatorService {
-  rpc Price(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc Yield(google.protobuf.Struct) returns (google.protobuf.Struct);
-  rpc Cashflows(google.protobuf.Struct) returns (google.protobuf.Struct);
+  rpc Price(PriceRequest) returns (PriceResponse);
+  rpc Yield(YieldRequest) returns (YieldResponse);
+  rpc Cashflows(CashflowsRequest) returns (CashflowsResponse);
 }

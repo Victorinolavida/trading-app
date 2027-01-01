@@ -1,10 +1,11 @@
 package domain
 
 import (
-	"errors"
+	"fmt"
 	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/victorinolavida/calculator/internal/domainerrors"
 )
 
 const calculationPrecision = 24
@@ -26,13 +27,13 @@ func (s *CouponSchedule) dirtyPrice(settlement time.Time, yield decimal.Decimal)
 	period := s.periodFraction()
 	base := one.Add(yield.Mul(period))
 	if !base.IsPositive() {
-		return decimal.Zero, decimal.Zero, errors.New("yield implies a nonpositive discount factor")
+		return decimal.Zero, decimal.Zero, domainerrors.ErrYieldTooLow
 	}
 	firstDays := daysBetween(CalendarDate(settlement), s.CashFlows[0].Date)
 	exponent := decimal.NewFromInt(firstDays).DivRound(decimal.NewFromInt(int64(s.CouponPeriodDays)), calculationPrecision)
 	factor, err := base.PowWithPrecision(exponent.Neg(), calculationPrecision)
 	if err != nil {
-		return decimal.Zero, decimal.Zero, err
+		return decimal.Zero, decimal.Zero, fmt.Errorf("%w: %v", domainerrors.ErrInvalidYield, err)
 	}
 	total, weightedTotal := decimal.Zero, decimal.Zero
 	for i := range s.CashFlows {
@@ -54,14 +55,30 @@ func (s *CouponSchedule) DirtyPrice(settlement time.Time, yield decimal.Decimal)
 	return dirty, err
 }
 
+// Price is the value of a bond per unit, in its own currency.
+type Price struct {
+	Clean           decimal.Decimal
+	AccruedInterest decimal.Decimal
+	Dirty           decimal.Decimal
+}
+
+// Price returns the price at which the bond yields the given annual rate.
+func (s *CouponSchedule) Price(settlement time.Time, yield decimal.Decimal) (Price, error) {
+	dirty, err := s.DirtyPrice(settlement, yield)
+	if err != nil {
+		return Price{}, err
+	}
+	return Price{Clean: dirty.Sub(s.AccruedInterest), AccruedInterest: s.AccruedInterest, Dirty: dirty}, nil
+}
+
 // Yield solves for the annual yield using Newton-Raphson within a bracket.
 // When Newton would leave the bracket, the next step bisects it.
 func (s *CouponSchedule) Yield(settlement time.Time, cleanPrice decimal.Decimal) (decimal.Decimal, error) {
 	if !cleanPrice.IsPositive() {
-		return decimal.Zero, errors.New("clean price must be positive")
+		return decimal.Zero, domainerrors.ErrPriceNotPositive
 	}
 	if !s.CashFlows[len(s.CashFlows)-1].Date.After(CalendarDate(settlement)) {
-		return decimal.Zero, errors.New("yield is undefined at maturity")
+		return decimal.Zero, domainerrors.ErrYieldAtMaturity
 	}
 	target := cleanPrice.Add(s.AccruedInterest)
 	evaluate := func(yield decimal.Decimal) (decimal.Decimal, decimal.Decimal, error) {
@@ -98,7 +115,7 @@ func (s *CouponSchedule) Yield(settlement time.Time, cleanPrice decimal.Decimal)
 		}
 	}
 	if !bracketed {
-		return decimal.Zero, errors.New("could not bracket yield for the clean price")
+		return decimal.Zero, domainerrors.ErrYieldNotBracketed
 	}
 
 	yield := low.Add(high).DivRound(two, calculationPrecision)
@@ -124,5 +141,5 @@ func (s *CouponSchedule) Yield(settlement time.Time, cleanPrice decimal.Decimal)
 		}
 		yield = low.Add(high).DivRound(two, calculationPrecision)
 	}
-	return decimal.Zero, errors.New("yield calculation did not converge")
+	return decimal.Zero, domainerrors.ErrYieldNotConverged
 }

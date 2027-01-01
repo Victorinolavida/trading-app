@@ -1,10 +1,10 @@
 package domain
 
 import (
-	"errors"
 	"time"
 
 	"github.com/shopspring/decimal"
+	"github.com/victorinolavida/calculator/internal/domainerrors"
 )
 
 // CashFlow is a single cash flow of a fixed income security.
@@ -41,14 +41,14 @@ func BuildCouponSchedule(
 	nominalValue Decimal,
 ) (*CouponSchedule, error) {
 	if periodDays <= 0 || dayCountBasis <= 0 || couponRate.IsNegative() || nominalValue <= 0 {
-		return nil, errors.New("invalid coupon schedule inputs")
+		return nil, domainerrors.ErrInvalidScheduleInputs
 	}
 	if maturity.IsZero() || settlement.IsZero() {
-		return nil, errors.New("maturity and settlement dates are required")
+		return nil, domainerrors.ErrMissingDates
 	}
 	maturity, settlement = CalendarDate(maturity), CalendarDate(settlement)
 	if maturity.Before(settlement) {
-		return nil, errors.New("settlement date is after maturity")
+		return nil, domainerrors.ErrSettlementAfterMaturity
 	}
 
 	nominal := decimal.New(int64(nominalValue), -6)
@@ -75,7 +75,7 @@ func BuildCouponSchedule(
 		}
 		scaled := amount.Shift(6).Round(0)
 		if scaled.GreaterThan(decimal.NewFromInt(MaxDecimalValue)) {
-			return nil, ErrInvalidNumericNumber
+			return nil, domainerrors.ErrInvalidNumericNumber
 		}
 		schedule.CashFlows = append(schedule.CashFlows, CashFlow{Date: lastCoupon, Amount: Decimal(scaled.IntPart())})
 		lastCoupon = lastCoupon.AddDate(0, 0, -periodDays)

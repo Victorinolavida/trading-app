@@ -27,7 +27,7 @@ func TestSSEPrivateDelivery(t *testing.T) {
 	}
 	defer broker.Close()
 	conf := &config.Config{Token: cfg.TokenConfig{Secret: "01234567890123456789012345678901", Issuer: "test", Audience: "test", TTL: time.Hour}, Cookie: cfg.CookieConfig{Name: "session"}}
-	h, err := New(conf, &fakeClient{}, broker)
+	h, err := New(conf, &fakeService{}, broker)
 	if err != nil {
 		t.Fatal(err)
 	}

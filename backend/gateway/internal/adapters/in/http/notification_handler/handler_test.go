@@ -10,39 +10,38 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/victorinolavida/gateway/config"
+	"github.com/victorinolavida/gateway/internal/application/dtos"
 	cfg "github.com/victorinolavida/pkg/config"
 	"github.com/victorinolavida/pkg/jwt"
-	pb "github.com/victorinolavida/proto/notification"
-	"google.golang.org/grpc"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type fakeClient struct {
+type fakeService struct {
 	user string
 	id   string
+	list dtos.ListNotificationsRequest
 }
 
-func (f *fakeClient) List(_ context.Context, r *pb.ListRequest, _ ...grpc.CallOption) (*pb.ListResponse, error) {
-	f.user = r.UserId
-	return &pb.ListResponse{Notifications: []*pb.Notification{{Id: f.id, EventType: "order.created", PayloadJson: `{"order":{"id":"order"}}`, CreatedAt: timestamppb.Now()}}}, nil
+func (f *fakeService) List(_ context.Context, req dtos.ListNotificationsRequest) (dtos.ListNotificationsResponse, error) {
+	f.user, f.list = req.UserID, req
+	return dtos.ListNotificationsResponse{Notifications: []dtos.Notification{{ID: f.id, EventType: "order.created", Payload: []byte(`{"order":{"id":"order"}}`), CreatedAt: time.Now()}}}, nil
 }
-func (f *fakeClient) UnreadCount(_ context.Context, r *pb.UserRequest, _ ...grpc.CallOption) (*pb.CountResponse, error) {
-	f.user = r.UserId
-	return &pb.CountResponse{Count: 1}, nil
+func (f *fakeService) CountUnread(_ context.Context, user string) (int64, error) {
+	f.user = user
+	return 1, nil
 }
-func (f *fakeClient) MarkRead(_ context.Context, r *pb.MarkReadRequest, _ ...grpc.CallOption) (*pb.MarkReadResponse, error) {
-	f.user = r.UserId
-	f.id = r.NotificationId
-	return &pb.MarkReadResponse{}, nil
+func (f *fakeService) MarkRead(_ context.Context, user, id string) error {
+	f.user, f.id = user, id
+	return nil
 }
-func (f *fakeClient) MarkAllRead(_ context.Context, r *pb.UserRequest, _ ...grpc.CallOption) (*pb.MarkAllReadResponse, error) {
-	f.user = r.UserId
-	return &pb.MarkAllReadResponse{}, nil
+func (f *fakeService) MarkAllRead(_ context.Context, user string) error {
+	f.user = user
+	return nil
 }
+func (*fakeService) Close() error { return nil }
 
 func TestAuthenticatedRoutesUseTokenIdentity(t *testing.T) {
 	conf := &config.Config{Token: cfg.TokenConfig{Secret: "01234567890123456789012345678901", Issuer: "test", Audience: "test", TTL: time.Hour}, Cookie: cfg.CookieConfig{Name: "session"}}
-	client := &fakeClient{id: uuid.NewString()}
+	client := &fakeService{id: uuid.NewString()}
 	h, err := New(conf, client, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -52,12 +51,15 @@ func TestAuthenticatedRoutesUseTokenIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodGet, "/?user_id="+uuid.NewString(), nil)
+	req := httptest.NewRequest(http.MethodGet, "/?unread=true&limit=5&cursor=next&user_id="+uuid.NewString(), nil)
 	req.Header.Set("Authorization", "Bearer "+token)
 	res := httptest.NewRecorder()
 	h.Routes().ServeHTTP(res, req)
 	if res.Code != http.StatusOK || client.user != user {
 		t.Fatalf("identity or status: %d %s", res.Code, client.user)
+	}
+	if want := (dtos.ListNotificationsRequest{UserID: user, UnreadOnly: true, Limit: 5, Cursor: "next"}); client.list != want {
+		t.Fatalf("got %+v, want %+v", client.list, want)
 	}
 	var body struct {
 		Notifications []struct {

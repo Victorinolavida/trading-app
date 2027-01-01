@@ -1,61 +1,32 @@
 package domain
 
 import (
-	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/shopspring/decimal"
+	"github.com/victorinolavida/calculator/internal/domainerrors"
 )
 
-type (
-	Quantity int64
-	Decimal  int64
-)
+// Decimal is an amount with six decimals, stored as a scaled integer.
+type Decimal int64
 
 const (
-	PriceScale      int64    = 1_000 // three decimals
-	DecimalScale    int64    = 1_000_000
-	MaxPrice        int64    = 1_000 * PriceScale
-	MaxQty          Quantity = 1_000_000_000
-	MaxDecimalValue int64    = int64(MaxPrice) * int64(MaxQty)
+	DecimalScale    int64 = 1_000_000
+	MaxDecimalValue int64 = 1_000_000_000 * DecimalScale
 )
 
-func (d Decimal) Value() int64 {
-	return int64(d)
-}
-
-func (q Quantity) Value() int64 {
-	return int64(q)
-}
-
-var (
-	ErrInvalidNumericNumber    = errors.New("invalid numeric value")
-	ErrInvalidAllocationStatus = errors.New("invalid allocation status")
-)
-
-func NewQuantity(qty int) (Quantity, error) {
-	if qty <= 0 {
-		return Quantity(0), ErrInvalidNumericNumber
+// ParseDecimal reads a decimal string and drops the digits after the sixth decimal.
+func ParseDecimal(value string) (Decimal, error) {
+	d, err := decimal.NewFromString(value)
+	if err != nil {
+		return 0, fmt.Errorf("%w: %q", domainerrors.ErrInvalidNumericNumber, value)
 	}
-	q := Quantity(qty)
-	if q > MaxQty {
-		return Quantity(0), ErrInvalidNumericNumber
+	scaled := d.Shift(6).Truncate(0)
+	if scaled.IsNegative() || scaled.GreaterThan(decimal.NewFromInt(MaxDecimalValue)) {
+		return 0, domainerrors.ErrInvalidNumericNumber
 	}
-	return q, nil
-}
-
-func NewDecimal(val int64) (Decimal, error) {
-	if val < 0 || val > MaxDecimalValue {
-		return Decimal(0), ErrInvalidNumericNumber
-	}
-	return Decimal(val), nil
-}
-
-// FormatDecimal returns the string representation of d, or "" when d is nil.
-func FormatDecimal(d *Decimal) string {
-	if d == nil {
-		return ""
-	}
-	return d.String()
+	return Decimal(scaled.IntPart()), nil
 }
 
 func (d Decimal) String() string {
