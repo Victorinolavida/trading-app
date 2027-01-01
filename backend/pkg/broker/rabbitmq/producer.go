@@ -27,15 +27,7 @@ func NewPublisher[T broker.Eventable](client *Client, exchange string) (*Publish
 		return nil, err
 	}
 
-	if err := ch.ExchangeDeclare(
-		exchange,
-		"topic",
-		true,  // durable
-		false, // auto-delete
-		false, // internal
-		false, // no-wait
-		nil,
-	); err != nil {
+	if err := DeclareExchange(ch, exchange); err != nil {
 		return nil, err
 	}
 
