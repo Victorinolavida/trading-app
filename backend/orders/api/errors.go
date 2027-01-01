@@ -24,6 +24,7 @@ func mapError(err error) error {
 
 	case errors.Is(err, domainerrors.ErrInvalidTraderID),
 		errors.Is(err, domainerrors.ErrInvalidSecurityID),
+		errors.Is(err, domainerrors.ErrSecurityNotFound), // the order is at fault, not a missing order
 		errors.Is(err, domainerrors.ErrInvalidPrice),
 		errors.Is(err, domainerrors.ErrInvalidYield),
 		errors.Is(err, domainerrors.ErrInvalidQuantity),
@@ -39,8 +40,12 @@ func mapError(err error) error {
 		errors.Is(err, domainerrors.ErrInvalidExpiration),
 		errors.Is(err, domainerrors.ErrMarketOrderExpiration),
 		errors.Is(err, domainerrors.ErrInvalidTakerID),
-		errors.Is(err, domainerrors.ErrInvalidMakerID):
+		errors.Is(err, domainerrors.ErrInvalidMakerID),
+		errors.Is(err, domainerrors.ErrNotComputable):
 		return apperror.Wrap(apperror.InvalidArgument, err.Error(), err)
+
+	case errors.Is(err, domainerrors.ErrCalculatorUnavailable):
+		return apperror.Wrap(apperror.Unavailable, err.Error(), err)
 
 	default:
 		return apperror.Wrap(apperror.Internal, "orders request failed", err)

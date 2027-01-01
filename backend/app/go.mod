@@ -6,11 +6,11 @@ replace (
 	github.com/victorinolavida/auth => ../users
 	github.com/victorinolavida/calculator => ../calculator
 	github.com/victorinolavida/gateway => ../gateway
+	github.com/victorinolavida/notifications => ../notifications
 	github.com/victorinolavida/orders => ../orders
 	github.com/victorinolavida/pkg => ../pkg
 	github.com/victorinolavida/proto => ../gen
 	github.com/victorinolavida/securities => ../securities
-	module => ../notifications
 )
 
 require (
@@ -23,11 +23,11 @@ require (
 	github.com/victorinolavida/auth v0.0.0-00010101000000-000000000000
 	github.com/victorinolavida/calculator v0.0.0-00010101000000-000000000000
 	github.com/victorinolavida/gateway v0.0.0-00010101000000-000000000000
+	github.com/victorinolavida/notifications v0.0.0-00010101000000-000000000000
 	github.com/victorinolavida/orders v0.0.0-00010101000000-000000000000
 	github.com/victorinolavida/pkg v0.0.0
 	github.com/victorinolavida/securities v0.0.0-00010101000000-000000000000
 	golang.org/x/sync v0.25.0
-	module v0.0.0-00010101000000-000000000000
 )
 
 require (
@@ -53,7 +53,6 @@ require (
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
 	github.com/rabbitmq/amqp091-go v1.16.0 // indirect
-	github.com/victorinolavida/proto v0.0.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
 	golang.org/x/net v0.62.0 // indirect

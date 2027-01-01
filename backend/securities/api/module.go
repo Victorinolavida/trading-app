@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/shopspring/decimal"
 
@@ -18,6 +17,7 @@ import (
 	getenablesecurities "github.com/victorinolavida/securities/internal/application/usecases/get_enable_securities"
 	getsecurities "github.com/victorinolavida/securities/internal/application/usecases/get_securities"
 	getsecuritybyparams "github.com/victorinolavida/securities/internal/application/usecases/get_security_by_params"
+	getudiquote "github.com/victorinolavida/securities/internal/application/usecases/get_udi_quote"
 	"github.com/victorinolavida/securities/internal/domain"
 	"github.com/victorinolavida/securities/internal/domainerrors"
 )
@@ -57,20 +57,20 @@ type Filter struct {
 
 // Module is the in-process securities module.
 type Module struct {
-	pool       *pgxpool.Pool
 	list       *getsecurities.Usecase
 	get        *getsecuritybyparams.Usecase
 	getEnabled *getenablesecurities.Usecase
+	udiQuote   *getudiquote.Usecase
 }
 
 // New wires the securities module on top of a pool bound to its schema.
 func New(pool *pgxpool.Pool) *Module {
 	repo := postgres.NewSecurityRepo(pool)
 	return &Module{
-		pool:       pool,
 		list:       getsecurities.New(repo),
 		get:        getsecuritybyparams.New(repo),
 		getEnabled: getenablesecurities.New(repo),
+		udiQuote:   getudiquote.New(postgres.NewUDIQuoteRepo(pool)),
 	}
 }
 
@@ -162,22 +162,24 @@ func (m *Module) ListEnabled(ctx context.Context) ([]Security, error) {
 	return securities, nil
 }
 
-// UDIValue returns the UDI quote published for a calendar date.
+// UDIValue returns the UDI quote published for a calendar date. A date without
+// one is an apperror.NotFound error.
 func (m *Module) UDIValue(ctx context.Context, date time.Time) (decimal.Decimal, error) {
-	var value string
-	err := m.pool.QueryRow(ctx, "SELECT value::text FROM udi_values WHERE date = $1", date).Scan(&value)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return decimal.Zero, apperror.Wrap(apperror.InvalidArgument, "no UDI quote for "+date.Format(time.DateOnly), err)
-	}
+	quote, err := m.udiQuote.Execute(ctx, date)
 	if err != nil {
 		return decimal.Zero, mapError(err)
 	}
-	return decimal.NewFromString(value)
+	return decimal.NewFromString(quote.Value)
 }
 
 func mapError(err error) error {
-	if errors.Is(err, domainerrors.ErrSecurityNotFound) {
-		return apperror.Wrap(apperror.NotFound, "security not found", err)
+	switch {
+	case errors.Is(err, domainerrors.ErrSecurityNotFound),
+		errors.Is(err, domainerrors.ErrUDIQuoteNotFound):
+		return apperror.Wrap(apperror.NotFound, err.Error(), err)
+	case errors.Is(err, domainerrors.ErrInvalidQuoteDate):
+		return apperror.Wrap(apperror.InvalidArgument, err.Error(), err)
+	default:
+		return apperror.Wrap(apperror.Internal, "securities request failed", err)
 	}
-	return apperror.Wrap(apperror.Internal, "securities request failed", err)
 }

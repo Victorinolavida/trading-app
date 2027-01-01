@@ -24,6 +24,7 @@ import (
 	notificationoutbox "github.com/victorinolavida/orders/internal/application/workers/notification_outbox"
 	orderexpiration "github.com/victorinolavida/orders/internal/application/workers/order_expiration"
 	"github.com/victorinolavida/orders/internal/domain"
+	"github.com/victorinolavida/orders/internal/domainerrors"
 	"github.com/victorinolavida/pkg/broker/memory"
 )
 
@@ -193,7 +194,7 @@ func (m *Module) CreateOrder(ctx context.Context, command CreateOrderCommand) (O
 		return Order{}, invalid("invalid yield")
 	}
 	if command.Quantity <= 0 {
-		return Order{}, invalid("invalid quantity")
+		return Order{}, mapError(domainerrors.ErrInvalidQuantity)
 	}
 
 	res, err := m.createOrder.Execute(ctx, create_order.Command{

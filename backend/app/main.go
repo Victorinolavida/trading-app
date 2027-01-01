@@ -19,13 +19,13 @@ import (
 	usersapi "github.com/victorinolavida/auth/api"
 	calculatorapi "github.com/victorinolavida/calculator/api"
 	gatewayapi "github.com/victorinolavida/gateway/api"
+	notificationsapi "github.com/victorinolavida/notifications/api"
 	ordersapi "github.com/victorinolavida/orders/api"
 	"github.com/victorinolavida/pkg/broker/memory"
 	pkgconfig "github.com/victorinolavida/pkg/config"
 	"github.com/victorinolavida/pkg/database"
 	"github.com/victorinolavida/pkg/logger"
 	securitiesapi "github.com/victorinolavida/securities/api"
-	notificationsapi "module/api"
 )
 
 func main() {
@@ -72,13 +72,7 @@ func run(ctx context.Context, conf config.Config) error {
 		return fmt.Errorf("users module: %w", err)
 	}
 	securities := securitiesapi.New(pools[securitiesapi.Schema])
-	calculator, err := calculatorapi.New(calculatorapi.Deps{
-		Security: calculatorSecurities{securities},
-		Udi:      calculatorSecurities{securities},
-	})
-	if err != nil {
-		return fmt.Errorf("calculator module: %w", err)
-	}
+	calculator := calculatorapi.New(calculatorSecurities{securities})
 	notifications := notificationsapi.New(notificationsapi.Deps{Pool: pools[notificationsapi.Schema], Live: live})
 	orders, err := ordersapi.New(ctx, ordersapi.Deps{
 		Pool:                  pools[ordersapi.Schema],

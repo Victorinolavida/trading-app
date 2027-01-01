@@ -3,13 +3,14 @@ package api
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
 	"github.com/victorinolavida/orders/internal/application/ports"
 	"github.com/victorinolavida/orders/internal/domain"
+	"github.com/victorinolavida/orders/internal/domainerrors"
+	"github.com/victorinolavida/pkg/apperror"
 )
 
 // The interfaces below are what orders needs from other bounded contexts. They
@@ -41,16 +42,19 @@ type SecurityInfo struct {
 	Enable       bool
 }
 
-// SecurityProvider looks up securities.
+// SecurityProvider looks up securities. It returns an apperror.NotFound error for
+// an unknown one.
 type SecurityProvider interface {
 	GetByID(ctx context.Context, id uuid.UUID) (SecurityInfo, error)
 	GetByISIN(ctx context.Context, isin string) (SecurityInfo, error)
 }
 
-// Calculator converts between the price and the yield of a limit order.
+// Calculator converts between the price and the yield of a limit order. The
+// settlement date uses RFC 3339. Input without a result is reported with an
+// apperror.InvalidArgument error, whose message is shown to the trader.
 type Calculator interface {
-	CleanPrice(ctx context.Context, securityID string, settlement time.Time, yield string) (string, error)
-	Yield(ctx context.Context, securityID string, settlement time.Time, cleanPrice string) (string, error)
+	CleanPrice(ctx context.Context, securityID, settlement, yield string) (string, error)
+	Yield(ctx context.Context, securityID, settlement, cleanPrice string) (string, error)
 }
 
 // NotificationReceiver stores the order events shown to users. It must accept
@@ -80,7 +84,7 @@ type securityAdapter struct{ provider SecurityProvider }
 func (a securityAdapter) GetByID(ctx context.Context, id uuid.UUID) (*ports.SecurityInfo, error) {
 	security, err := a.provider.GetByID(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, securityError(err)
 	}
 	return toPortSecurity(security), nil
 }
@@ -88,9 +92,16 @@ func (a securityAdapter) GetByID(ctx context.Context, id uuid.UUID) (*ports.Secu
 func (a securityAdapter) GetByISIN(ctx context.Context, isin string) (*ports.SecurityInfo, error) {
 	security, err := a.provider.GetByISIN(ctx, isin)
 	if err != nil {
-		return nil, err
+		return nil, securityError(err)
 	}
 	return toPortSecurity(security), nil
+}
+
+func securityError(err error) error {
+	if apperror.KindOf(err) == apperror.NotFound {
+		return domainerrors.ErrSecurityNotFound
+	}
+	return err
 }
 
 func toPortSecurity(security SecurityInfo) *ports.SecurityInfo {
@@ -114,13 +125,36 @@ func toDecimal(value decimal.Decimal) domain.Decimal {
 
 type calculatorAdapter struct{ calculator Calculator }
 
+// Calculate returns the clean price of a yield, or the yield of a clean_price.
 func (a calculatorAdapter) Calculate(ctx context.Context, securityID, settlement, field, value string) (string, error) {
-	date, err := time.Parse(time.RFC3339, settlement)
+	var result string
+	var err error
+	switch field {
+	case "yield":
+		result, err = a.calculator.CleanPrice(ctx, securityID, settlement, value)
+	case "clean_price":
+		result, err = a.calculator.Yield(ctx, securityID, settlement, value)
+	default:
+		return "", fmt.Errorf("calculator: unsupported field %q", field)
+	}
 	if err != nil {
-		return "", fmt.Errorf("invalid settlement date: %w", err)
+		return "", calculatorError(err)
 	}
-	if field == "yield" {
-		return a.calculator.CleanPrice(ctx, securityID, date, value)
+	return result, nil
+}
+
+// calculatorError keeps the calculator's explanation when the input is at fault.
+func calculatorError(err error) error {
+	appErr, ok := apperror.As(err)
+	if !ok {
+		return err
 	}
-	return a.calculator.Yield(ctx, securityID, date, value)
+	switch appErr.Kind {
+	case apperror.InvalidArgument:
+		return fmt.Errorf("%w: %s", domainerrors.ErrNotComputable, appErr.Message)
+	case apperror.Unavailable:
+		return fmt.Errorf("%w: %s", domainerrors.ErrCalculatorUnavailable, appErr.Message)
+	default:
+		return err
+	}
 }

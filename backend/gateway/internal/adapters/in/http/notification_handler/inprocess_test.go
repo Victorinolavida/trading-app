@@ -19,7 +19,7 @@ func TestStreamInProcessOnlySendsTheUsersSignals(t *testing.T) {
 	h, err := New(&config.Config{
 		Token:  cfg.TokenConfig{Secret: "01234567890123456789012345678901", Issuer: "test", Audience: "test", TTL: time.Hour},
 		Cookie: cfg.CookieConfig{Name: "session"},
-	}, &fakeClient{}, nil)
+	}, &fakeService{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

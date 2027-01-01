@@ -21,11 +21,11 @@ import (
 	securityhandler "github.com/victorinolavida/gateway/internal/adapters/in/http/security_handler"
 	httpserver "github.com/victorinolavida/gateway/internal/adapters/in/http/server"
 	"github.com/victorinolavida/gateway/internal/application/session"
+	notificationsapi "github.com/victorinolavida/notifications/api"
 	ordersapi "github.com/victorinolavida/orders/api"
 	"github.com/victorinolavida/pkg/broker/memory"
 	"github.com/victorinolavida/pkg/jwt"
 	securitiesapi "github.com/victorinolavida/securities/api"
-	notificationsapi "module/api"
 )
 
 const (
@@ -80,7 +80,7 @@ func New(conf config.Config, deps Deps) (*Server, error) {
 	ordersHandler.UseInProcessUpdates(func(securityID string) *memory.Subscription {
 		return deps.Live.Subscribe(ordersapi.MarketDepthTopic(securityID), streamBuffer)
 	})
-	calculatorHandler, err := calculatorhandler.New(&conf, calculatorAdapter{deps.Calculator})
+	calculatorHandler, err := calculatorhandler.NewCalculatorHandler(&conf, calculatorAdapter{deps.Calculator})
 	if err != nil {
 		return nil, err
 	}

@@ -35,6 +35,8 @@ It uses one database, `trading_app`, with a schema per module (`users`, `securit
 
 Run a single copy of the app. Live order book and notification updates only reach clients connected to the process that handled the order, so a second copy would miss some of them. Order events are saved in PostgreSQL with the order and delivered at least once, so a restart does not lose notifications.
 
+An `api` package only connects the module to the use cases that its gRPC service also runs, so business rules are never duplicated. It does translate errors itself: when a gRPC handler maps a new domain error, add it to that module's `api` package too.
+
 To add a dependency between modules, declare the interface in the module that needs it and implement it in `backend/app/providers.go`.
 
 ### Docker images

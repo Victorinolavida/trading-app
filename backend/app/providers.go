@@ -74,22 +74,21 @@ type orderCalculator struct{ calculator *calculatorapi.Module }
 
 var _ ordersapi.Calculator = orderCalculator{}
 
-func (p orderCalculator) CleanPrice(ctx context.Context, securityID string, settlement time.Time, yield string) (string, error) {
-	return p.calculator.CleanPrice(ctx, calculatorapi.PriceRequest{SecurityID: securityID, SettlementDate: settlement, Yield: yield})
+func (p orderCalculator) CleanPrice(ctx context.Context, securityID, settlement, yield string) (string, error) {
+	price, err := p.calculator.Price(ctx, calculatorapi.PriceRequest{SecurityID: securityID, SettlementDate: settlement, Yield: yield})
+	return price.CleanPrice, err
 }
 
-func (p orderCalculator) Yield(ctx context.Context, securityID string, settlement time.Time, cleanPrice string) (string, error) {
-	yield, err := p.calculator.YieldDecimal(ctx, calculatorapi.YieldRequest{SecurityID: securityID, SettlementDate: settlement, CleanPrice: cleanPrice})
-	if err != nil {
-		return "", err
-	}
-	return yield.String(), nil
+func (p orderCalculator) Yield(ctx context.Context, securityID, settlement, cleanPrice string) (string, error) {
+	return p.calculator.Yield(ctx, calculatorapi.YieldRequest{SecurityID: securityID, SettlementDate: settlement, CleanPrice: cleanPrice})
 }
 
 // calculatorSecurities provides both the bonds and the UDI quotes.
 type calculatorSecurities struct{ securities *securitiesapi.Module }
 
-func (p calculatorSecurities) GetByPublicID(ctx context.Context, id uuid.UUID) (calculatorapi.Security, error) {
+var _ calculatorapi.SecurityProvider = calculatorSecurities{}
+
+func (p calculatorSecurities) GetSecurity(ctx context.Context, id uuid.UUID) (calculatorapi.Security, error) {
 	security, err := p.securities.Get(ctx, securitiesapi.Filter{ID: id.String()})
 	if err != nil {
 		return calculatorapi.Security{}, err
@@ -98,13 +97,15 @@ func (p calculatorSecurities) GetByPublicID(ctx context.Context, id uuid.UUID) (
 	if err != nil {
 		return calculatorapi.Security{}, fmt.Errorf("security maturity date is invalid: %w", err)
 	}
-	nominal, err := calculatorapi.ParseDecimal(security.NominalValue)
-	if err != nil {
-		return calculatorapi.Security{}, err
-	}
-	return calculatorapi.NewBondSecurity(security.ID, security.Isin, security.Name, security.Type, security.Currency, maturity, nominal), nil
+	return calculatorapi.Security{
+		Name:         security.Name,
+		Type:         security.Type,
+		Currency:     security.Currency,
+		MaturityDate: maturity,
+		NominalValue: security.NominalValue,
+	}, nil
 }
 
-func (p calculatorSecurities) GetByDate(ctx context.Context, date time.Time) (decimal.Decimal, error) {
+func (p calculatorSecurities) GetUDIValue(ctx context.Context, date time.Time) (decimal.Decimal, error) {
 	return p.securities.UDIValue(ctx, date)
 }
