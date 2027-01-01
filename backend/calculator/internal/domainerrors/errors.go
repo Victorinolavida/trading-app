@@ -40,7 +40,6 @@ var notComputable = []error{
 	ErrYieldNotBracketed,
 	ErrYieldNotConverged,
 	ErrSecurityNotFound,
-	ErrUDIQuoteNotFound,
 }
 
 // IsNotComputable reports whether the calculation has no result for the given

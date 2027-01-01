@@ -32,8 +32,7 @@ func NewCalculatorGRPCHandler(
 }
 
 func toGRPCError(err error) error {
-	// An unknown security or a missing quote is a problem with the arguments:
-	// the calculation itself is not a resource that can be missing.
+	// An unknown security is a problem with the arguments: the calculation itself is not a resource that can be missing.
 	if domainerrors.IsNotComputable(err) {
 		return status.Error(codes.InvalidArgument, err.Error())
 	}

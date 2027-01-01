@@ -17,6 +17,7 @@ type Result struct {
 	CleanPrice      string
 	AccruedInterest string
 	DirtyPrice      string
-	// MXNValue is the clean price in pesos.
+	// MXNValue is the clean price in pesos. Empty when a UDI bond has no quote
+	// for the settlement date.
 	MXNValue string
 }

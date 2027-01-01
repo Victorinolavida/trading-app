@@ -20,7 +20,8 @@ message PriceResponse {
   string clean_price = 1;
   string accrued_interest = 2;
   string dirty_price = 3;
-  // Clean price in MXN. Differs from clean_price for UDI bonds.
+  // Clean price in MXN. Differs from clean_price for UDI bonds, and is empty
+  // when they have no UDI quote for the settlement date.
   string mxn_value = 4;
 }
 

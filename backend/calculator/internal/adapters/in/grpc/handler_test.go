@@ -105,7 +105,7 @@ func TestPriceErrorCodes(t *testing.T) {
 		{"bad date", fakeSecurities{}, &calculatorpb.PriceRequest{SecurityId: id, SettlementDate: "2027-01-05", Yield: "0.05"}, codes.InvalidArgument, "invalid settlement_date"},
 		{"bad yield", fakeSecurities{}, &calculatorpb.PriceRequest{SecurityId: id, SettlementDate: date, Yield: "x"}, codes.InvalidArgument, "invalid yield"},
 		{"unknown security", fakeSecurities{err: status.Error(codes.NotFound, "")}, nil, codes.InvalidArgument, "security not found"},
-		{"no quote", fakeSecurities{security: udi, quoteErr: status.Error(codes.NotFound, "")}, nil, codes.InvalidArgument, "no UDI quote for the settlement date"},
+		{"no quote", fakeSecurities{security: udi, quoteErr: status.Error(codes.NotFound, "")}, nil, codes.OK, ""},
 		{"invalid quote", fakeSecurities{security: udi, quote: &securitypb.UDIQuote{Value: "0"}}, nil, codes.Internal, "internal error"},
 		{"invalid nominal", fakeSecurities{security: &securitypb.Security{NominalValue: -1, MaturityDate: timestamppb.New(settlement)}}, nil, codes.Internal, "internal error"},
 		{"no maturity", fakeSecurities{security: &securitypb.Security{NominalValue: 100}}, nil, codes.Internal, "internal error"},

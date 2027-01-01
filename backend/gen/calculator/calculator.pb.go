@@ -86,7 +86,8 @@ type PriceResponse struct {
 	CleanPrice      string                 `protobuf:"bytes,1,opt,name=clean_price,json=cleanPrice,proto3" json:"clean_price,omitempty"`
 	AccruedInterest string                 `protobuf:"bytes,2,opt,name=accrued_interest,json=accruedInterest,proto3" json:"accrued_interest,omitempty"`
 	DirtyPrice      string                 `protobuf:"bytes,3,opt,name=dirty_price,json=dirtyPrice,proto3" json:"dirty_price,omitempty"`
-	// Clean price in MXN. Differs from clean_price for UDI bonds.
+	// Clean price in MXN. Differs from clean_price for UDI bonds, and is empty
+	// when they have no UDI quote for the settlement date.
 	MxnValue      string `protobuf:"bytes,4,opt,name=mxn_value,json=mxnValue,proto3" json:"mxn_value,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

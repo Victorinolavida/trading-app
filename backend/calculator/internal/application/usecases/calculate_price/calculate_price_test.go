@@ -2,6 +2,7 @@ package calculateprice
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -57,10 +58,19 @@ func TestPriceOfPesoBondNeedsNoQuote(t *testing.T) {
 	require.Equal(t, result.CleanPrice, result.MXNValue)
 }
 
-func TestPriceErrors(t *testing.T) {
+func TestPriceOfUDIBondWithoutQuoteHasNoPesoValue(t *testing.T) {
 	noQuote := udiStub(func(time.Time) (decimal.Decimal, error) { return decimal.Zero, domainerrors.ErrUDIQuoteNotFound })
-	_, err := New(bond("MUDI 4.5", "S", "UDI"), noQuote).Execute(t.Context(), Command{SettlementDate: settlement, Yield: yield})
-	require.ErrorIs(t, err, domainerrors.ErrUDIQuoteNotFound)
+	result, err := New(bond("MUDI 4.5", "S", "UDI"), noQuote).Execute(t.Context(), Command{SettlementDate: settlement, Yield: yield})
+	require.NoError(t, err)
+	require.NotEmpty(t, result.CleanPrice)
+	require.Empty(t, result.MXNValue)
+}
+
+func TestPriceErrors(t *testing.T) {
+	quoteErr := errors.New("connection refused")
+	failing := udiStub(func(time.Time) (decimal.Decimal, error) { return decimal.Zero, quoteErr })
+	_, err := New(bond("MUDI 4.5", "S", "UDI"), failing).Execute(t.Context(), Command{SettlementDate: settlement, Yield: yield})
+	require.ErrorIs(t, err, quoteErr)
 
 	_, err = New(bondStub{err: domainerrors.ErrSecurityNotFound}, nil).Execute(t.Context(), Command{SettlementDate: settlement, Yield: yield})
 	require.ErrorIs(t, err, domainerrors.ErrSecurityNotFound)
