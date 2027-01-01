@@ -191,8 +191,8 @@ func (h *OrdersHandler) GetActiveOrders(w http.ResponseWriter, r *http.Request) 
 
 // StreamOrderBook subscribes to the order book events of a security from the
 // orders event broker and forwards them to the client as server sent events.
-// It first sends the current market depth snapshot as the initial event before
-// streaming subsequent book updates.
+// It subscribes first, then sends the current market depth snapshot as the
+// initial event before streaming the book updates received since.
 func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) {
 	securityID := chi.URLParam(r, "securityId")
 	if _, err := uuid.Parse(securityID); err != nil {
@@ -212,6 +212,35 @@ func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) 
 	}
 
 	ctx := r.Context()
+
+	// Subscribe before reading the snapshot so changes in between are queued.
+	routingKey := fmt.Sprintf("%s.%s", orderBookEventType, securityID)
+	exchange := h.conf.Publisher.Exchange
+	if exchange == "" {
+		exchange = defaultOrdersExchange
+	}
+
+	ch, err := h.rabbitClient.Channel()
+	if err != nil {
+		response.RenderError(w, http.StatusServiceUnavailable, "orders events broker unavailable")
+		return
+	}
+	defer ch.Close()
+
+	queue, err := ch.QueueDeclare("", true, true, true, false, nil)
+	if err != nil {
+		response.RenderError(w, http.StatusServiceUnavailable, "orders events queue error")
+		return
+	}
+	if err := ch.QueueBind(queue.Name, routingKey, exchange, false, nil); err != nil {
+		response.RenderError(w, http.StatusServiceUnavailable, "orders events binding error")
+		return
+	}
+	deliveries, err := ch.Consume(queue.Name, "", false, false, false, false, nil)
+	if err != nil {
+		response.RenderError(w, http.StatusServiceUnavailable, "orders events consume error")
+		return
+	}
 
 	initialDepth, err := h.ordersService.GetMarketDepth(ctx, dtos.GetMarketDepthRequest{SecurityID: securityID})
 	if err != nil {
@@ -237,46 +266,16 @@ func (h *OrdersHandler) StreamOrderBook(w http.ResponseWriter, r *http.Request) 
 	}
 	flusher.Flush()
 
-	routingKey := fmt.Sprintf("%s.%s", orderBookEventType, securityID)
-	exchange := h.conf.Publisher.Exchange
-	if exchange == "" {
-		exchange = defaultOrdersExchange
-	}
-
-	ch, err := h.rabbitClient.Channel()
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events broker unavailable")
-		return
-	}
-
-	queue, err := ch.QueueDeclare("", true, true, true, false, nil)
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events queue error")
-		return
-	}
-	if err := ch.QueueBind(queue.Name, routingKey, exchange, false, nil); err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events binding error")
-		return
-	}
-	deliveries, err := ch.Consume(queue.Name, "", false, false, false, false, nil)
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "orders events consume error")
-		return
-	}
-
 	slog.Info("orders: streaming order book", slog.String("security_id", securityID))
 
 	for {
 		select {
 		case <-ctx.Done():
-			_ = ch.Close()
 			return
 		case <-stream.Done(ctx):
-			_ = ch.Close()
 			return
 		case d, ok := <-deliveries:
 			if !ok {
-				_ = ch.Close()
 				return
 			}
 
