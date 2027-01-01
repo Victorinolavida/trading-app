@@ -10,6 +10,7 @@ import { Card, cn, DetailItem, Section } from "../components/ui/card";
 import { allocationStatusClasses } from "../features/orders/constants";
 import { useCancelOrder } from "../features/orders/hooks";
 import { OrderQueries } from "../features/orders/query";
+import { yieldFormatter } from "../features/orders/yield";
 import { securityQueries } from "../features/securities/queries";
 import { getErrorMessage } from "../lib/apiError";
 
@@ -21,11 +22,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat(undefined, {
 const priceFormatter = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 4,
-});
-
-const yieldFormatter = new Intl.NumberFormat("en-US", {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 3,
 });
 
 const quantityFormatter = new Intl.NumberFormat("en-US", {
