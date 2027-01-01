@@ -11,13 +11,14 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-func TestToGRPCErrorReportsCalculatorFailures(t *testing.T) {
+func TestToGRPCErrorReportsDependencyFailures(t *testing.T) {
 	for _, tc := range []struct {
 		err  error
 		want codes.Code
 	}{
 		{fmt.Errorf("%w: settlement date is after maturity", domainerrors.ErrNotComputable), codes.InvalidArgument},
 		{fmt.Errorf("%w: connection refused", domainerrors.ErrCalculatorUnavailable), codes.Unavailable},
+		{domainerrors.ErrSecurityNotFound, codes.InvalidArgument},
 		{errors.New("unexpected"), codes.Internal},
 	} {
 		got := toGRPCError(tc.err)

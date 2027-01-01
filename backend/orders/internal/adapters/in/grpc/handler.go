@@ -36,6 +36,8 @@ func toGRPCError(err error) error {
 
 	case errors.Is(err, domainerrors.ErrInvalidTraderID),
 		errors.Is(err, domainerrors.ErrInvalidSecurityID),
+		// The order is at fault, not a missing order: same code as the calculator.
+		errors.Is(err, domainerrors.ErrSecurityNotFound),
 		errors.Is(err, domainerrors.ErrInvalidPrice),
 		errors.Is(err, domainerrors.ErrInvalidYield),
 		errors.Is(err, domainerrors.ErrInvalidQuantity),

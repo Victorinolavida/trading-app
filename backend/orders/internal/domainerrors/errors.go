@@ -17,6 +17,7 @@ var (
 	ErrInvalidOrderType        = errors.New("invalid order type")
 	ErrInvalidOrderStatus      = errors.New("invalid order status")
 	ErrOrderNotFound           = errors.New("order not found")
+	ErrSecurityNotFound        = errors.New("security not found")
 	ErrTradeNotFound           = errors.New("trade not found")
 	ErrOrderAlreadyCanceled    = errors.New("order group already canceled")
 	ErrOrderNotActive          = errors.New("order is no longer active")

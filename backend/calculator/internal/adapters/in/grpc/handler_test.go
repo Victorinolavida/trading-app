@@ -123,3 +123,15 @@ func TestPriceErrorCodes(t *testing.T) {
 		})
 	}
 }
+
+func TestUnknownSecurityIsRejectedByEveryCalculation(t *testing.T) {
+	client := newClient(t, &fakeSecurities{err: status.Error(codes.NotFound, "security not found")})
+	id, date := uuid.NewString(), settlement.Format(time.RFC3339)
+	_, priceErr := client.Price(t.Context(), &calculatorpb.PriceRequest{SecurityId: id, SettlementDate: date, Yield: "0.05"})
+	_, yieldErr := client.Yield(t.Context(), &calculatorpb.YieldRequest{SecurityId: id, SettlementDate: date, CleanPrice: "99"})
+	_, cashflowsErr := client.Cashflows(t.Context(), &calculatorpb.CashflowsRequest{SecurityId: id})
+	for _, err := range []error{priceErr, yieldErr, cashflowsErr} {
+		require.Equal(t, codes.InvalidArgument, status.Code(err))
+		require.Equal(t, "security not found", status.Convert(err).Message())
+	}
+}
