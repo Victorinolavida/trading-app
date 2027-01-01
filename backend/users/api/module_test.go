@@ -29,8 +29,13 @@ func TestPasswordResetUnavailable(t *testing.T) {
 }
 
 func TestPasswordResetRequestDoesNotRevealDeliveryErrors(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(previous)
 	m := &Module{passwordReset: resetStub{requestErr: errors.New("delivery failure")}}
 	require.NoError(t, m.RequestPasswordReset(context.Background(), "user@example.com"))
+	require.Contains(t, logs.String(), "delivery failure", "the reason must be in the log")
 }
 
 func TestPasswordResetInvalidToken(t *testing.T) {

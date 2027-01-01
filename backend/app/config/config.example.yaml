@@ -11,6 +11,9 @@ server:
   port: 3001
   allow_origins:
     - http://localhost:8000
+  # Header in which a reverse proxy sends the visitor's address, for example
+  # X-Real-IP. The proxy must overwrite it. Leave empty without a proxy.
+  clientipheader: ""
 
 # One database with a schema per module: users, securities, orders and
 # notifications. Each module has its own pool, so the app opens up to

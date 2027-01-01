@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/victorinolavida/auth/config"
@@ -147,7 +148,8 @@ func (m *Module) RequestPasswordReset(ctx context.Context, email string) error {
 		return errResetDisabled
 	}
 	if err := m.passwordReset.Request(ctx, strings.TrimSpace(email)); err != nil {
-		slog.Error("password reset request could not be processed")
+		slog.Error("password reset request could not be processed",
+			slog.String("request_id", middleware.GetReqID(ctx)), slog.Any("error", err))
 	}
 	return nil
 }
