@@ -1,0 +1,3 @@
+# Local configuration holds secrets and must never end up in an image.
+**/config.yaml
+**/bin

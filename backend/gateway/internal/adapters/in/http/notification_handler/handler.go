@@ -16,6 +16,7 @@ import (
 	"github.com/victorinolavida/gateway/internal/adapters/in/http/stream"
 	"github.com/victorinolavida/gateway/internal/application/dtos"
 	"github.com/victorinolavida/gateway/internal/application/ports"
+	"github.com/victorinolavida/pkg/broker/memory"
 	"github.com/victorinolavida/pkg/broker/rabbitmq"
 	"github.com/victorinolavida/pkg/jwt"
 )
@@ -25,16 +26,24 @@ type Handler struct {
 	service ports.NotificationService
 	token   ports.TokenVerifier
 	rabbit  *rabbitmq.Client
+
+	subscribe func(userID string) *memory.Subscription
 }
 
 func (h *Handler) SetTokenVerifier(v ports.TokenVerifier) { h.token = v }
+
+// UseInProcessSignals streams live signals from an in-process subscription
+// instead of RabbitMQ.
+func (h *Handler) UseInProcessSignals(subscribe func(userID string) *memory.Subscription) {
+	h.subscribe = subscribe
+}
 
 func New(conf *config.Config, service ports.NotificationService, rabbit *rabbitmq.Client) (*Handler, error) {
 	token, err := jwt.NewService(conf.Token)
 	if err != nil {
 		return nil, err
 	}
-	return &Handler{conf, service, token, rabbit}, nil
+	return &Handler{conf: conf, service: service, token: token, rabbit: rabbit}, nil
 }
 func (*Handler) BasePath() string { return "/notifications" }
 func (h *Handler) Routes() http.Handler {
@@ -139,33 +148,42 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 		response.RenderError(w, http.StatusInternalServerError, "streaming unsupported")
 		return
 	}
-	if h.rabbit == nil || !h.rabbit.IsReady() {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
-	}
-	ch, err := h.rabbit.Channel()
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
-	}
-	defer ch.Close()
-	if err := ch.ExchangeDeclare("notifications.live", "topic", true, false, false, false, nil); err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
-	}
-	q, err := ch.QueueDeclare("", false, true, true, false, amqp.Table{"x-max-length": int32(1)})
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
-	}
-	if err := ch.QueueBind(q.Name, user, "notifications.live", false, nil); err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
-	}
-	msgs, err := ch.Consume(q.Name, "", true, false, false, false, nil)
-	if err != nil {
-		response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
-		return
+	// Only one of the two channels is used; the nil one never receives.
+	var signals <-chan []byte
+	var msgs <-chan amqp.Delivery
+	if h.subscribe != nil {
+		subscription := h.subscribe(user)
+		defer subscription.Close()
+		signals = subscription.Messages()
+	} else {
+		if h.rabbit == nil || !h.rabbit.IsReady() {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
+		ch, err := h.rabbit.Channel()
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
+		defer ch.Close()
+		if err := ch.ExchangeDeclare("notifications.live", "topic", true, false, false, false, nil); err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
+		q, err := ch.QueueDeclare("", false, true, true, false, amqp.Table{"x-max-length": int32(1)})
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
+		if err := ch.QueueBind(q.Name, user, "notifications.live", false, nil); err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
+		msgs, err = ch.Consume(q.Name, "", true, false, false, false, nil)
+		if err != nil {
+			response.RenderError(w, http.StatusServiceUnavailable, "notification stream unavailable")
+			return
+		}
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -180,6 +198,12 @@ func (h *Handler) stream(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-stream.Done(r.Context()):
 			return
+		case body := <-signals:
+			// The body is the same JSON object the clients receive.
+			if _, err := fmt.Fprintf(w, "event: notifications.changed\ndata: %s\n\n", body); err != nil {
+				return
+			}
+			flusher.Flush()
 		case msg, ok := <-msgs:
 			if !ok {
 				return

@@ -1,0 +1,68 @@
+# Configuration of the modular monolith. Copy this file to config.yaml and
+# adjust the values:
+#   cp config/config.example.yaml config/config.yaml
+# Keys without an underscore can be overridden with an env var, for example
+# SERVER_HOST, DATABASE_PASSWORD or TOKEN_SECRET.
+
+env: development
+
+server:
+  host: localhost
+  port: 3001
+  allow_origins:
+    - http://localhost:8000
+  # Header in which a reverse proxy sends the visitor's address, for example
+  # X-Real-IP. The proxy must overwrite it. Leave empty without a proxy.
+  clientipheader: ""
+
+# One database with a schema per module: users, securities, orders and
+# notifications. Each module has its own pool, so the app opens up to
+# 4 * max_conns connections.
+database:
+  user: postgres
+  password: postgres
+  host: localhost
+  port: 5432
+  name: trading_app
+  max_conns: 10
+  min_conns: 2
+
+token:
+  secret: change-me-to-a-long-random-secret
+  issuer: trading-app
+  audience: trading-app-service
+  ttl: 10h
+
+# browser session cookie (fallback for the Authorization header)
+cookie:
+  name: auth_token
+  csrfname: csrf_token
+  path: /
+  domain: ""
+  secure: false # set to true in production (https only)
+  samesite: Lax
+  ttl: 10h
+  secret: change-me-to-a-long-random-csrf-secret # hmac key for the csrf token, >= 32 bytes, must differ from token.secret
+
+# true lets a trader's own orders match each other
+allow_internal_crossing: true
+
+# mock logs messages and mailpit sends them to the local Mailpit server; both
+# are development-only. Use smtp in production.
+password_reset:
+  enabled: false
+  provider: mock
+  url: http://localhost:8000/reset-password
+  ttl: 30m
+  mailpit:
+    host: localhost
+    port: 1025
+    from: noreply@example.com
+  # Requires STARTTLS and authentication. Supply the credentials with
+  # RESET_SMTP_USERNAME and RESET_SMTP_PASSWORD, not in this file.
+  smtp:
+    host: smtp.example.com
+    port: 587
+    from: noreply@example.com
+    username: ""
+    password: ""

@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -58,7 +60,15 @@ func NewAuthHandler(cfg *config.Config, service ports.AuthService, validate *val
 	return &AuthHandler{service: service, validate: validate, jwtService: jwtService, cfg: cfg, resetLimiter: passwordreset.NewLimiter()}, nil
 }
 
-func clientAddress(r *http.Request) string {
+// clientAddress returns the visitor's address. Without a valid value in the
+// configured header it falls back to the peer, which may be a proxy.
+func (h *AuthHandler) clientAddress(r *http.Request) string {
+	if name := h.cfg.Server.ClientIPHeader; name != "" {
+		first, _, _ := strings.Cut(r.Header.Get(name), ",")
+		if addr, err := netip.ParseAddr(strings.TrimSpace(first)); err == nil {
+			return addr.Unmap().String()
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -76,7 +86,7 @@ func (h *AuthHandler) RequestPasswordReset(w http.ResponseWriter, r *http.Reques
 		response.RenderValidationError(w, err)
 		return
 	}
-	if !h.resetLimiter.Allow(clientAddress(r), req.Email) {
+	if !h.resetLimiter.Allow(h.clientAddress(r), req.Email) {
 		response.RenderError(w, http.StatusTooManyRequests, "too many requests")
 		return
 	}
@@ -97,7 +107,7 @@ func (h *AuthHandler) ConfirmPasswordReset(w http.ResponseWriter, r *http.Reques
 		response.RenderValidationError(w, err)
 		return
 	}
-	ip := clientAddress(r)
+	ip := h.clientAddress(r)
 	if !h.resetLimiter.Allow(ip, "confirm:"+ip) {
 		response.RenderError(w, http.StatusTooManyRequests, "too many requests")
 		return

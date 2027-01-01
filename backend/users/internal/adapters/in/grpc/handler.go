@@ -41,7 +41,7 @@ func (handler *AuthGRPCHandler) RequestPasswordReset(ctx context.Context, req *a
 	}
 	// Do not reveal whether a user exists or whether delivery succeeded.
 	if err := handler.passwordReset.Request(ctx, strings.TrimSpace(req.GetEmail())); err != nil {
-		slog.Error("password reset request could not be processed")
+		slog.Error("password reset request could not be processed", slog.Any("error", err))
 	}
 	return &authpb.PasswordResetResponse{}, nil
 }

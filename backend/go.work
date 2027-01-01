@@ -1,12 +1,13 @@
 go 1.26.5
 
 use (
+	./app
 	./calculator
 	./gateway
 	./gen
+	./notifications
 	./orders
 	./pkg
 	./securities
 	./users
-	./notifications
 )

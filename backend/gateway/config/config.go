@@ -20,6 +20,10 @@ type Server struct {
 	Port         int      `koanf:"port"`
 	Host         string   `koanf:"host"`
 	AllowOrigins []string `koanf:"allow_origins"`
+	// ClientIPHeader names the header with the visitor's address when a reverse
+	// proxy is in front. The proxy must overwrite it, or visitors could forge it.
+	// Empty means that visitors connect directly.
+	ClientIPHeader string `koanf:"clientipheader"`
 }
 
 type Config struct {

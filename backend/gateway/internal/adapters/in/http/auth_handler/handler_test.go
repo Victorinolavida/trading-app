@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -69,6 +70,59 @@ func TestPasswordResetEndpoints(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, recorder.Code)
 	require.Equal(t, "token", service.resetToken)
 	require.Equal(t, "new-password", service.resetPassword)
+}
+
+func TestPasswordResetLimitsEachVisitorBehindAProxy(t *testing.T) {
+	// requests sends reset requests for different emails through one proxy and
+	// returns the last status.
+	requests := func(handler *AuthHandler, clientIP string, count int) int {
+		status := 0
+		for i := range count {
+			request := httptest.NewRequest(http.MethodPost, "/password-reset/request", strings.NewReader(fmt.Sprintf(`{"email":"%d-%d@example.com"}`, len(clientIP), i)))
+			request.RemoteAddr = "172.18.0.2:1000"
+			request.Header.Set("X-Real-IP", clientIP)
+			recorder := httptest.NewRecorder()
+			handler.Routes().ServeHTTP(recorder, request)
+			status = recorder.Code
+		}
+		return status
+	}
+	newHandler := func(header string) *AuthHandler {
+		conf := validTestConfig()
+		conf.Server.ClientIPHeader = header
+		handler, err := NewAuthHandler(conf, &stubAuthService{}, response.NewValidator())
+		require.NoError(t, err)
+		return handler
+	}
+
+	handler := newHandler("X-Real-IP")
+	require.Equal(t, http.StatusTooManyRequests, requests(handler, "192.0.2.1", 11))
+	require.Equal(t, http.StatusNoContent, requests(handler, "2001:db8::1", 1), "another visitor must not be limited")
+
+	// The header is not trusted unless it is configured, so changing it does not
+	// avoid the limit.
+	handler = newHandler("")
+	require.Equal(t, http.StatusNoContent, requests(handler, "192.0.2.1", 10))
+	require.Equal(t, http.StatusTooManyRequests, requests(handler, "2001:db8::1", 1))
+}
+
+func TestClientAddress(t *testing.T) {
+	conf := validTestConfig()
+	conf.Server.ClientIPHeader = "X-Real-IP"
+	handler, err := NewAuthHandler(conf, &stubAuthService{}, response.NewValidator())
+	require.NoError(t, err)
+	for value, want := range map[string]string{
+		"192.0.2.1":             "192.0.2.1",
+		"192.0.2.1, 172.18.0.9": "192.0.2.1",
+		"::ffff:192.0.2.1":      "192.0.2.1",
+		"not an address":        "172.18.0.2",
+		"":                      "172.18.0.2",
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.RemoteAddr = "172.18.0.2:1000"
+		request.Header.Set("X-Real-IP", value)
+		assert.Equal(t, want, handler.clientAddress(request), value)
+	}
 }
 
 func validTestConfig() *config.Config {
