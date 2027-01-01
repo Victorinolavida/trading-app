@@ -11,10 +11,13 @@ A trading application with a React frontend and a Go microservices backend. Sear
 | Securities | Security reference data over gRPC | 3031 |
 | Orders | Order creation, matching, and market data over gRPC | 3033 |
 | Calculator | Bond price, yield, and cashflow calculations over gRPC | 3034 |
+| Notifications | Records order events from RabbitMQ and serves each user's notifications over gRPC | 3035 |
 | Orders worker | Expires eligible orders, publishes events, and caches order-book levels in Redis | — |
 | Frontend | React application | 8000 |
 
-The services use PostgreSQL; orders also uses Redis and RabbitMQ. The calculator reads securities over gRPC and UDI quotes from the securities database.
+Only the gateway serves HTTP. Every other service exposes gRPC, including the standard health check, and reads only its own PostgreSQL database; the calculator has none and gets securities and UDI quotes from the securities service. Orders also uses Redis, and orders, notifications, and the gateway use RabbitMQ.
+
+Each gRPC service has the same hexagonal layout under `internal/`: `domain` holds the business rules, `application` the use cases and the ports they need, and `adapters/in` and `adapters/out` connect them to gRPC, RabbitMQ, and PostgreSQL. Dependencies point inward, so `domain` and `application` never import an adapter. Infrastructure shared by the services lives in `backend/pkg`. `just backend new <name>` scaffolds a gRPC service.
 
 ## Getting started
 
@@ -75,7 +78,7 @@ just frontend build
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes to `main`. It checks formatting, vets and tests every Go module (including the PostgreSQL, Redis, and RabbitMQ integration tests), and lints, tests, and builds the frontend. CI reports unformatted files but does not rewrite them.
 
-Users, securities, and orders own database migrations. Use a service name or `all`:
+Users, securities, orders, and notifications own database migrations. Use a service name or `all`:
 
 ```sh
 just migrate orders  # apply pending migrations; `just up orders` is equivalent
@@ -92,12 +95,13 @@ The same commands are available through each service's justfile, for example `ju
 | Gateway | Login and password reset endpoints, sessions, cookies, CSRF, rate limiting, error responses, order-book and notification streams, and server shutdown |
 | Users | Registration, login, password reset, password hashing, input validation, and email delivery |
 | Orders | Order rules, matching engine (full, partial, and market matches), price and yield completion, and event publishing |
-| Calculator | Coupon schedules, pricing, UDI conversion, and the gRPC API |
-| Notifications | Listing and marking as read, access per user, message retries, and example config |
-| Shared packages (`pkg`) | JWTs and gRPC request metadata |
+| Securities | UDI quotes and unknown securities over gRPC |
+| Calculator | Bond terms, coupon schedules, pricing, UDI conversion, and the gRPC API |
+| Notifications | Recording events once, listing and marking as read, access per user, live signals, and example config |
+| Shared packages (`pkg`) | JWTs, gRPC request metadata, and RabbitMQ retries and dead-lettering |
 | Frontend | CSRF cookies, error messages, and API retries |
 
-The securities service and the frontend pages and components have no tests yet.
+The rest of the securities service and the frontend pages and components have no tests yet.
 
 Run the tests from the repository root:
 

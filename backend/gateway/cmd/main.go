@@ -23,13 +23,12 @@ import (
 	securityhandler "github.com/victorinolavida/gateway/internal/adapters/in/http/security_handler"
 	httpserver "github.com/victorinolavida/gateway/internal/adapters/in/http/server"
 	authservice "github.com/victorinolavida/gateway/internal/adapters/out/grpc/auth_service"
+	calculatorservice "github.com/victorinolavida/gateway/internal/adapters/out/grpc/calculator_service"
+	notificationservice "github.com/victorinolavida/gateway/internal/adapters/out/grpc/notification_service"
 	ordersservice "github.com/victorinolavida/gateway/internal/adapters/out/grpc/orders_service"
 	securityservice "github.com/victorinolavida/gateway/internal/adapters/out/grpc/security_service"
 	"github.com/victorinolavida/gateway/internal/application/session"
-	grpcclient "github.com/victorinolavida/pkg/grpc_client"
 	"github.com/victorinolavida/pkg/jwt"
-	calculatorpb "github.com/victorinolavida/proto/calculator"
-	notificationpb "github.com/victorinolavida/proto/notification"
 )
 
 const (
@@ -73,6 +72,16 @@ func main() {
 		logger.Fatal("error in orders service", slog.Any("error", err))
 	}
 
+	calcService, err := calculatorservice.NewCalculatorService(conf.CalculatorService)
+	if err != nil {
+		logger.Fatal("error in calculator service", slog.Any("error", err))
+	}
+
+	notifService, err := notificationservice.NewNotificationService(conf.NotificationService)
+	if err != nil {
+		logger.Fatal("error in notifications service", slog.Any("error", err))
+	}
+
 	authHandler, err := authhandler.NewAuthHandler(conf, authService, response.NewValidator())
 	if err != nil {
 		logger.Fatal("error creating auth handler", slog.Any("error", err))
@@ -94,21 +103,12 @@ func main() {
 		logger.Fatal("error creating orders handler", slog.Any("error", err))
 	}
 
-	calcConn, err := grpcclient.NewGRPCClient(conf.CalculatorService)
-	if err != nil {
-		logger.Fatal("error connecting calculator", slog.Any("error", err))
-	}
-	defer calcConn.Close()
-	calcHandler, err := calculatorhandler.New(conf, calculatorpb.NewCalculatorServiceClient(calcConn.Client))
+	calcHandler, err := calculatorhandler.NewCalculatorHandler(conf, calcService)
 	if err != nil {
 		logger.Fatal("error creating calculator handler", slog.Any("error", err))
 	}
-	notificationConn, err := grpcclient.NewGRPCClient(conf.NotificationService)
-	if err != nil {
-		logger.Fatal("error connecting notifications", slog.Any("error", err))
-	}
-	defer notificationConn.Close()
-	notificationHandler, err := notificationhandler.New(conf, notificationpb.NewNotificationServiceClient(notificationConn.Client), rabbitClient)
+
+	notificationHandler, err := notificationhandler.New(conf, notifService, rabbitClient)
 	if err != nil {
 		logger.Fatal("error creating notification handler", slog.Any("error", err))
 	}
@@ -174,6 +174,12 @@ func main() {
 	}
 	if err := ordService.Close(); err != nil {
 		slog.Error("error closing orders service connection", slog.Any("error", err))
+	}
+	if err := calcService.Close(); err != nil {
+		slog.Error("error closing calculator service connection", slog.Any("error", err))
+	}
+	if err := notifService.Close(); err != nil {
+		slog.Error("error closing notifications service connection", slog.Any("error", err))
 	}
 
 	log.Info("gateway server shutdown successfully")
