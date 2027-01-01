@@ -15,9 +15,10 @@ import (
 const askMarketDepth = `-- name: AskMarketDepth :many
 select
     price,
-    sum(nominal_value)::numeric as agg_nominal_value,
-    sum(quantity)::numeric      as agg_qty,
-    count(*)                    as order_count
+    -- nominal_value covers the whole order, so scale it to the open quantity
+    sum(nominal_value / quantity * (quantity - allocation_qty))::numeric as agg_nominal_value,
+    sum(quantity - allocation_qty)::numeric                              as agg_qty,
+    count(*)                                                             as order_count
 from orders
 where status = 'active'
   and security_id =  $1
@@ -62,9 +63,10 @@ func (q *Queries) AskMarketDepth(ctx context.Context, securityID uuid.UUID) ([]A
 const bidMarketDepth = `-- name: BidMarketDepth :many
 select
     price,
-    sum(nominal_value)::numeric as agg_nominal_value,
-    sum(quantity)::numeric      as agg_qty,
-    count(*)                    as order_count
+    -- nominal_value covers the whole order, so scale it to the open quantity
+    sum(nominal_value / quantity * (quantity - allocation_qty))::numeric as agg_nominal_value,
+    sum(quantity - allocation_qty)::numeric                              as agg_qty,
+    count(*)                                                             as order_count
 from orders
 where status = 'active'
   and security_id =  $1
