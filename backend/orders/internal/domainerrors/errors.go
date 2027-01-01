@@ -19,6 +19,7 @@ var (
 	ErrOrderNotFound           = errors.New("order not found")
 	ErrTradeNotFound           = errors.New("trade not found")
 	ErrOrderAlreadyCanceled    = errors.New("order group already canceled")
+	ErrOrderNotActive          = errors.New("order is no longer active")
 	ErrCannotCancelMarketOrder = errors.New("cannot cancel market order")
 	ErrInvalidOrderId          = errors.New("order id is required")
 	ErrInvalidExpiration       = errors.New("error invalid expiration value")
