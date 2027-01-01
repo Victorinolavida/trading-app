@@ -55,7 +55,9 @@ export function useNotificationStream() {
           typeof data.id === "string" &&
           data.id
         ) {
-          toast(notificationTitles[data.event_type] ?? "Order notification", {
+          const show =
+            data.event_type === "order.discarded" ? toast.warning : toast;
+          show(notificationTitles[data.event_type] ?? "Order notification", {
             id: `notification-${data.id}`,
             description:
               "reason" in data ? describeReason(data.reason) : undefined,
